@@ -44,7 +44,7 @@ class Xoro:
 
     def jlong(self):
         a, b = self.next() >> 32, self.next() >> 32
-        return ((a << 32) + b) & MASK64
+        return ((a << 32) + (b - (1 << 32) if b >> 31 else b)) & MASK64
 
 
 def signed64(x):
