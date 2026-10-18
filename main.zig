@@ -79,16 +79,38 @@ fn decode(r: *X) Decoded {
     return .{ .kind = 1, .p = .{ h, fhd, rad, off, s } };
 }
 
-pub fn main(init: std.process.Init) !void {
-    const args = try init.minimal.args.toSlice(init.arena.allocator());
-    const s1 = try std.fmt.parseInt(u64, args[1], 0);
+fn matches(s1: u64, omax: u32) bool {
     const w = worldSeed(s1);
     for (T.TREES) |t| {
-        var r = chunkRng(w, (t.x >> 4) * 16, (t.z >> 4) * 16);
+        const bx: i64 = @as(i64, t.x >> 4) * 16;
+        const bz: i64 = @as(i64, t.z >> 4) * 16;
+        var r = chunkRng(w, bx, bz);
         _ = r.next();
-        const x = r.next() >> 60;
-        const z = r.next() >> 60;
-        const d = decode(&r);
-        std.debug.print("{d} {d} {d} {any}\n", .{ x, z, d.kind, d.p });
+        var found = false;
+        var o: u32 = 0;
+        while (o < omax) : (o += 1) {
+            var d = r;
+            const x: i64 = @intCast(d.next() >> 60);
+            const z: i64 = @intCast(d.next() >> 60);
+            const dec = decode(&d);
+            if (bx + x == t.x and bz + z == t.z and dec.kind == t.kind and std.mem.eql(u32, &dec.p, &t.p)) {
+                found = true;
+                break;
+            }
+            _ = r.next();
+        }
+        if (!found) return false;
+    }
+    return true;
+}
+
+pub fn main(init: std.process.Init) !void {
+    const args = try init.minimal.args.toSlice(init.arena.allocator());
+    const lo = try std.fmt.parseInt(u64, args[1], 0);
+    const hi = try std.fmt.parseInt(u64, args[2], 0);
+    const omax = try std.fmt.parseInt(u32, args[3], 0);
+    var s1 = lo;
+    while (s1 < hi) : (s1 += 1) {
+        if (matches(s1, omax)) std.debug.print("{x}\n", .{s1});
     }
 }
