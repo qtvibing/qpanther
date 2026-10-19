@@ -1,2 +1,6 @@
 found.txt
 __pycache__/
+cr
+cr.o
+tables.zig
+.zig-cache/
