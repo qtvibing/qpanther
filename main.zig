@@ -104,13 +104,37 @@ fn matches(s1: u64, omax: u32) bool {
     return true;
 }
 
+const UNIT: u64 = 1 << 20;
+
+const Shared = struct {
+    lo: u64,
+    hi: u64,
+    omax: u32,
+    next: std.atomic.Value(u64) = .init(0),
+};
+
+fn worker(sh: *Shared) void {
+    while (true) {
+        const u = sh.next.fetchAdd(1, .monotonic);
+        const a = sh.lo + u * UNIT;
+        if (a >= sh.hi) return;
+        const b = @min(a + UNIT, sh.hi);
+        var s1 = a;
+        while (s1 < b) : (s1 += 1) {
+            if (matches(s1, sh.omax)) std.debug.print("{x}\n", .{s1});
+        }
+    }
+}
+
 pub fn main(init: std.process.Init) !void {
     const args = try init.minimal.args.toSlice(init.arena.allocator());
-    const lo = try std.fmt.parseInt(u64, args[1], 0);
-    const hi = try std.fmt.parseInt(u64, args[2], 0);
-    const omax = try std.fmt.parseInt(u32, args[3], 0);
-    var s1 = lo;
-    while (s1 < hi) : (s1 += 1) {
-        if (matches(s1, omax)) std.debug.print("{x}\n", .{s1});
-    }
+    var sh: Shared = .{
+        .lo = try std.fmt.parseInt(u64, args[1], 0),
+        .hi = try std.fmt.parseInt(u64, args[2], 0),
+        .omax = try std.fmt.parseInt(u32, args[3], 0),
+    };
+    const n = try std.fmt.parseInt(usize, args[4], 0);
+    const ts = try init.gpa.alloc(std.Thread, n);
+    for (ts) |*t| t.* = try std.Thread.spawn(.{}, worker, .{&sh});
+    for (ts) |t| t.join();
 }
