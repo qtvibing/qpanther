@@ -104,6 +104,20 @@ fn matches(s1: u64, omax: u32) bool {
     return true;
 }
 
+fn stageA(s1: u64, omax: u32) bool {
+    var r = chunkRng(worldSeed(s1), T.SCAN_BX, T.SCAN_BZ);
+    _ = r.next();
+    var prev: u32 = @intCast(r.next() >> 60);
+    var o: u32 = 0;
+    while (o < omax) : (o += 1) {
+        const cur: u32 = @intCast(r.next() >> 60);
+        const key = (prev << 4) | cur;
+        prev = cur;
+        if ((T.LUT[key >> 5] >> @intCast(key & 31)) & 1 != 0) return true;
+    }
+    return false;
+}
+
 const UNIT: u64 = 1 << 20;
 
 const Shared = struct {
@@ -121,7 +135,7 @@ fn worker(sh: *Shared) void {
         const b = @min(a + UNIT, sh.hi);
         var s1 = a;
         while (s1 < b) : (s1 += 1) {
-            if (matches(s1, sh.omax)) std.debug.print("{x}\n", .{s1});
+            if (stageA(s1, sh.omax) and matches(s1, sh.omax)) std.debug.print("{x}\n", .{s1});
         }
     }
 }
