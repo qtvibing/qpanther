@@ -1,10 +1,11 @@
 import json
+from collections import Counter
 from ref import FALLEN_MAX_K, FEAT, PINE_MAX_K
 
 trees = json.load(open('trees.json'))
 KIND = {'pine': 0, 'spruce': 1}
 
-scan = (trees[0][0] >> 4, trees[0][1] >> 4)
+scan = Counter((x >> 4, z >> 4) for x, z, _, _ in trees).most_common(1)[0][0]
 lut = [0] * 8
 for x, z, _, _ in trees:
     if (x >> 4, z >> 4) == scan:
