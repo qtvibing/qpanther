@@ -125,6 +125,7 @@ const Shared = struct {
     hi: u64,
     omax: u32,
     next: std.atomic.Value(u64) = .init(0),
+    done: std.atomic.Value(u64) = .init(0),
 };
 
 fn worker(sh: *Shared) void {
@@ -137,6 +138,7 @@ fn worker(sh: *Shared) void {
         while (s1 < b) : (s1 += 1) {
             if (stageA(s1, sh.omax) and matches(s1, sh.omax)) std.debug.print("{x}\n", .{s1});
         }
+        _ = sh.done.fetchAdd(1, .monotonic);
     }
 }
 
@@ -150,5 +152,12 @@ pub fn main(init: std.process.Init) !void {
     const n = try std.fmt.parseInt(usize, args[4], 0);
     const ts = try init.gpa.alloc(std.Thread, n);
     for (ts) |*t| t.* = try std.Thread.spawn(.{}, worker, .{&sh});
+    const n_units = (sh.hi - sh.lo + UNIT - 1) / UNIT;
+    while (sh.done.load(.acquire) < n_units) {
+        init.io.sleep(.fromMilliseconds(200), .awake) catch {};
+        var buf: [32]u8 = undefined;
+        const text = try std.fmt.bufPrint(&buf, "{d}\n", .{sh.lo + sh.done.load(.monotonic) * UNIT});
+        try std.Io.Dir.cwd().writeFile(init.io, .{ .sub_path = "progress.txt", .data = text });
+    }
     for (ts) |t| t.join();
 }
