@@ -144,8 +144,18 @@ fn worker(sh: *Shared) void {
 
 pub fn main(init: std.process.Init) !void {
     const args = try init.minimal.args.toSlice(init.arena.allocator());
+    var lo = try std.fmt.parseInt(u64, args[1], 0);
+    const saved = std.Io.Dir.cwd().readFileAlloc(init.io, "progress.txt", init.gpa, .limited(64)) catch |e| switch (e) {
+        error.FileNotFound => null,
+        else => return e,
+    };
+    if (saved) |text| {
+        const at = try std.fmt.parseInt(u64, std.mem.trim(u8, text, "\n"), 0);
+        if (at > lo) lo = at;
+        std.debug.print("resuming at {d}\n", .{lo});
+    }
     var sh: Shared = .{
-        .lo = try std.fmt.parseInt(u64, args[1], 0),
+        .lo = lo,
         .hi = try std.fmt.parseInt(u64, args[2], 0),
         .omax = try std.fmt.parseInt(u32, args[3], 0),
     };
