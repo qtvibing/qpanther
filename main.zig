@@ -125,7 +125,7 @@ const Shared = struct {
     hi: u64,
     omax: u32,
     next: std.atomic.Value(u64) = .init(0),
-    done: std.atomic.Value(u64) = .init(0),
+    done: []std.atomic.Value(u8),
 };
 
 fn worker(sh: *Shared) void {
@@ -138,7 +138,7 @@ fn worker(sh: *Shared) void {
         while (s1 < b) : (s1 += 1) {
             if (stageA(s1, sh.omax) and matches(s1, sh.omax)) std.debug.print("{x}\n", .{s1});
         }
-        _ = sh.done.fetchAdd(1, .monotonic);
+        sh.done[u].store(1, .release);
     }
 }
 
@@ -154,20 +154,34 @@ pub fn main(init: std.process.Init) !void {
         if (at > lo) lo = at;
         std.debug.print("resuming at {d}\n", .{lo});
     }
+    const hi = try std.fmt.parseInt(u64, args[2], 0);
+    if (lo >= hi) {
+        std.debug.print("nothing to do\n", .{});
+        return;
+    }
+    const n_units = (hi - lo + UNIT - 1) / UNIT;
+    const done = try init.gpa.alloc(std.atomic.Value(u8), n_units);
+    for (done) |*d| d.* = .init(0);
     var sh: Shared = .{
         .lo = lo,
-        .hi = try std.fmt.parseInt(u64, args[2], 0),
+        .hi = hi,
         .omax = try std.fmt.parseInt(u32, args[3], 0),
+        .done = done,
     };
     const n = try std.fmt.parseInt(usize, args[4], 0);
     const ts = try init.gpa.alloc(std.Thread, n);
     for (ts) |*t| t.* = try std.Thread.spawn(.{}, worker, .{&sh});
-    const n_units = (sh.hi - sh.lo + UNIT - 1) / UNIT;
-    while (sh.done.load(.acquire) < n_units) {
+    var frontier: u64 = 0;
+    while (true) {
         init.io.sleep(.fromMilliseconds(200), .awake) catch {};
+        while (frontier < n_units and done[frontier].load(.acquire) == 1) frontier += 1;
+        if (frontier == n_units) break;
         var buf: [32]u8 = undefined;
-        const text = try std.fmt.bufPrint(&buf, "{d}\n", .{sh.lo + sh.done.load(.monotonic) * UNIT});
+        const text = try std.fmt.bufPrint(&buf, "{d}\n", .{lo + frontier * UNIT});
         try std.Io.Dir.cwd().writeFile(init.io, .{ .sub_path = "progress.txt", .data = text });
     }
     for (ts) |t| t.join();
+    var buf: [32]u8 = undefined;
+    const text = try std.fmt.bufPrint(&buf, "{d}\n", .{hi});
+    try std.Io.Dir.cwd().writeFile(init.io, .{ .sub_path = "progress.txt", .data = text });
 }
