@@ -184,4 +184,5 @@ pub fn main(init: std.process.Init) !void {
     var buf: [32]u8 = undefined;
     const text = try std.fmt.bufPrint(&buf, "{d}\n", .{hi});
     try std.Io.Dir.cwd().writeFile(init.io, .{ .sub_path = "progress.txt", .data = text });
+    std.debug.print("done {d} seeds\n", .{hi - lo});
 }
