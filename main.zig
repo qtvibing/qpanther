@@ -79,25 +79,34 @@ fn decode(r: *X) Decoded {
     return .{ .kind = 1, .p = .{ h, fhd, rad, off, s } };
 }
 
+fn shapeAt(w: u64, omax: u32, s: T.Shape) bool {
+    const bx: i64 = @as(i64, s.x >> 4) * 16;
+    const bz: i64 = @as(i64, s.z >> 4) * 16;
+    var r = chunkRng(w, bx, bz);
+    _ = r.next();
+    var o: u32 = 0;
+    while (o < omax) : (o += 1) {
+        var d = r;
+        const x: i64 = @intCast(d.next() >> 60);
+        const z: i64 = @intCast(d.next() >> 60);
+        if (bx + x == s.x and bz + z == s.z) {
+            const dec = decode(&d);
+            if (dec.kind == s.kind and std.mem.eql(u32, &dec.p, &s.p)) return true;
+        }
+        _ = r.next();
+    }
+    return false;
+}
+
 fn matches(s1: u64, omax: u32) bool {
     const w = worldSeed(s1);
     for (T.TREES) |t| {
-        const bx: i64 = @as(i64, t.x >> 4) * 16;
-        const bz: i64 = @as(i64, t.z >> 4) * 16;
-        var r = chunkRng(w, bx, bz);
-        _ = r.next();
         var found = false;
-        var o: u32 = 0;
-        while (o < omax) : (o += 1) {
-            var d = r;
-            const x: i64 = @intCast(d.next() >> 60);
-            const z: i64 = @intCast(d.next() >> 60);
-            const dec = decode(&d);
-            if (bx + x == t.x and bz + z == t.z and dec.kind == t.kind and std.mem.eql(u32, &dec.p, &t.p)) {
+        for (t.shapes) |s| {
+            if (shapeAt(w, omax, s)) {
                 found = true;
                 break;
             }
-            _ = r.next();
         }
         if (!found) return false;
     }

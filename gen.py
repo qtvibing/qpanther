@@ -1,16 +1,21 @@
 import json
+import sys
 from collections import Counter
 from ref import FALLEN_MAX_K, FEAT, PINE_MAX_K
 
-trees = json.load(open('trees.json'))
+level = sys.argv[1] if len(sys.argv) > 1 else 'tight'
 KIND = {'pine': 0, 'spruce': 1}
 
-scan = Counter((x >> 4, z >> 4) for x, z, _, _ in trees).most_common(1)[0][0]
+trees = [r['fits'][level]['shapes'] for r in json.load(open('treefit.json'))]
+
+per_chunk = Counter(c for shapes in trees for c in {(x >> 4, z >> 4) for x, z, _, _ in shapes})
+scan = per_chunk.most_common(1)[0][0]
 lut = [0] * 8
-for x, z, _, _ in trees:
-    if (x >> 4, z >> 4) == scan:
-        k = ((x & 15) << 4) | (z & 15)
-        lut[k >> 5] |= 1 << (k & 31)
+for shapes in trees:
+    for x, z, _, _ in shapes:
+        if (x >> 4, z >> 4) == scan:
+            k = ((x & 15) << 4) | (z & 15)
+            lut[k >> 5] |= 1 << (k & 31)
 
 lines = [
     f'pub const FEAT: i64 = {FEAT};',
@@ -19,11 +24,16 @@ lines = [
     f'pub const SCAN_BX: i64 = {scan[0] * 16};',
     f'pub const SCAN_BZ: i64 = {scan[1] * 16};',
     f'pub const LUT = [8]u32{{ {", ".join(map(str, lut))} }};',
-    'pub const Tree = struct { x: i32, z: i32, kind: u8, p: [5]u32 };',
+    'pub const Shape = struct { x: i32, z: i32, kind: u8, p: [5]u32 };',
+    'pub const Tree = struct { shapes: []const Shape };',
     'pub const TREES = [_]Tree{',
 ]
-for x, z, typ, prm in trees:
-    p = list(prm) + [0] * (5 - len(prm))
-    lines.append(f'    .{{ .x = {x}, .z = {z}, .kind = {KIND[typ]}, .p = .{{ {", ".join(map(str, p))} }} }},')
+for shapes in trees:
+    rows = []
+    for x, z, typ, prm in shapes:
+        p = list(prm) + [0] * (5 - len(prm))
+        rows.append(f'.{{ .x = {x}, .z = {z}, .kind = {KIND[typ]}, .p = .{{ {", ".join(map(str, p))} }} }}')
+    lines.append(f'    .{{ .shapes = &[_]Shape{{ {", ".join(rows)} }} }},')
 lines.append('};')
 open('tables.zig', 'w').write('\n'.join(lines) + '\n')
+print(f'{len(trees)} trees, scan chunk {scan}, {sum(bin(v).count("1") for v in lut)} keys', file=sys.stderr)
