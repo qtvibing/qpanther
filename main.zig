@@ -98,19 +98,18 @@ fn shapeAt(w: u64, omax: u32, s: T.Shape) bool {
     return false;
 }
 
-fn matches(s1: u64, omax: u32) bool {
+fn score(s1: u64, omax: u32) u32 {
     const w = worldSeed(s1);
+    var n: u32 = 0;
     for (T.TREES) |t| {
-        var found = false;
         for (t.shapes) |s| {
             if (shapeAt(w, omax, s)) {
-                found = true;
+                n += 1;
                 break;
             }
         }
-        if (!found) return false;
     }
-    return true;
+    return n;
 }
 
 fn stageA(s1: u64, omax: u32) bool {
@@ -145,7 +144,9 @@ fn worker(sh: *Shared) void {
         const b = @min(a + UNIT, sh.hi);
         var s1 = a;
         while (s1 < b) : (s1 += 1) {
-            if (stageA(s1, sh.omax) and matches(s1, sh.omax)) std.debug.print("{x}\n", .{s1});
+            if (!stageA(s1, sh.omax)) continue;
+            const n = score(s1, sh.omax);
+            if (n >= T.MIN_HITS) std.debug.print("{x} {d}\n", .{ s1, n });
         }
         sh.done[u].store(1, .release);
     }
