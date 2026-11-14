@@ -4,6 +4,7 @@ from collections import Counter
 from ref import FALLEN_MAX_K, FEAT, PINE_MAX_K
 
 level = sys.argv[1] if len(sys.argv) > 1 else 'tight'
+min_hits = int(sys.argv[2]) if len(sys.argv) > 2 else 8
 KIND = {'pine': 0, 'spruce': 1}
 
 trees = [r['fits'][level]['shapes'] for r in json.load(open('treefit.json'))]
@@ -23,6 +24,7 @@ lines = [
     f'pub const FALLEN_MAX_K: u32 = {FALLEN_MAX_K};',
     f'pub const SCAN_BX: i64 = {scan[0] * 16};',
     f'pub const SCAN_BZ: i64 = {scan[1] * 16};',
+    f'pub const MIN_HITS: u32 = {min_hits};',
     f'pub const LUT = [8]u32{{ {", ".join(map(str, lut))} }};',
     'pub const Shape = struct { x: i32, z: i32, kind: u8, p: [5]u32 };',
     'pub const Tree = struct { shapes: []const Shape };',
