@@ -102,7 +102,7 @@ fn score(s1: u64, omax: u32) u32 {
     const w = worldSeed(s1);
     var n: u32 = 0;
     for (T.TREES, 0..) |t, i| {
-        if (n + (T.TREES.len - i - 1) < T.MIN_HITS) break;
+        if (n + (T.TREES.len - i) < T.MIN_HITS) break;
         for (t.shapes) |s| {
             if (shapeAt(w, omax, s)) {
                 n += 1;
