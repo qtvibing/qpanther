@@ -79,13 +79,13 @@ fn decode(r: *X) Decoded {
     return .{ .kind = 1, .p = .{ h, fhd, rad, off, s } };
 }
 
-fn shapeAt(w: u64, omax: u32, s: T.Shape) bool {
+fn shapeAt(w: u64, s: T.Shape) bool {
     const bx: i64 = @as(i64, s.x >> 4) * 16;
     const bz: i64 = @as(i64, s.z >> 4) * 16;
     var r = chunkRng(w, bx, bz);
     _ = r.next();
     var o: u32 = 0;
-    while (o < omax) : (o += 1) {
+    while (o < T.MAXOFF) : (o += 1) {
         var d = r;
         const x: i64 = @intCast(d.next() >> 60);
         const z: i64 = @intCast(d.next() >> 60);
@@ -98,13 +98,13 @@ fn shapeAt(w: u64, omax: u32, s: T.Shape) bool {
     return false;
 }
 
-fn score(s1: u64, omax: u32) u32 {
+fn score(s1: u64) u32 {
     const w = worldSeed(s1);
     var n: u32 = 0;
     for (T.TREES, 0..) |t, i| {
         if (n + T.REMAIN[i] < T.MIN_SCORE) break;
         for (t.shapes) |s| {
-            if (shapeAt(w, omax, s)) {
+            if (shapeAt(w, s)) {
                 n += T.WEIGHT[i];
                 break;
             }
@@ -146,7 +146,7 @@ fn worker(sh: *Shared) void {
         var s1 = a;
         while (s1 < b) : (s1 += 1) {
             if (!stageA(s1, sh.omax)) continue;
-            const n = score(s1, sh.omax);
+            const n = score(s1);
             if (n >= T.MIN_SCORE) std.debug.print("{x} {d:.1}\n", .{ s1, @as(f64, @floatFromInt(n)) / 16.0 });
         }
         sh.done[u].store(1, .release);

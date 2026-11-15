@@ -25,6 +25,7 @@ for shapes in trees:
 
 lines = [
     f'pub const FEAT: i64 = {FEAT};',
+    f'pub const MAXOFF: u32 = {MAXOFF};',
     f'pub const PINE_MAX_K: u32 = {PINE_MAX_K};',
     f'pub const FALLEN_MAX_K: u32 = {FALLEN_MAX_K};',
     f'pub const SCAN_BX: i64 = {scan[0] * 16};',
