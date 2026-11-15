@@ -22,7 +22,19 @@ for shapes in trees:
             k = ((x & 15) << 4) | (z & 15)
             lut[k >> 5] |= 1 << (k & 31)
 
-order = [c for c, _ in per_chunk.most_common()]
+by_chunk = {}
+for t, shapes in enumerate(trees):
+    if weight[t] > 0:
+        for c in {(x >> 4, z >> 4) for x, z, _, _ in shapes}:
+            by_chunk.setdefault(c, set()).add(t)
+chunk_trees = {c: set(v) for c, v in by_chunk.items()}
+# chunk with the most weight not covered yet goes first
+order, covered = [], set()
+while by_chunk:
+    best = max(by_chunk, key=lambda c: (sum(weight[t] for t in by_chunk[c] - covered), len(by_chunk[c])))
+    order.append(best)
+    covered |= by_chunk.pop(best)
+later = [{t for c2 in order[i + 1:] for t in chunk_trees[c2]} for i in range(len(order))]
 chunk_ents = {c: {} for c in order}
 for t, shapes in enumerate(trees):
     if weight[t] == 0:
@@ -43,10 +55,10 @@ lines = [
     f'pub const WEIGHT = [_]u32{{ {", ".join(map(str, weight))} }};',
     f'pub const LUT = [8]u32{{ {", ".join(map(str, lut))} }};',
     'pub const Ent = struct { tree: u32, kind: u8, p: [5]u32 };',
-    'pub const Chunk = struct { bx: i64, bz: i64, key_off: [256]u16, key_len: [256]u8, ents: []const Ent };',
+    'pub const Chunk = struct { bx: i64, bz: i64, later: u32, later_mask: u32, key_off: [256]u16, key_len: [256]u8, ents: []const Ent };',
     'pub const CHUNKS = [_]Chunk{',
 ]
-for c in order:
+for i, c in enumerate(order):
     ents, off, ln = [], [0] * 256, [0] * 256
     for k in sorted(chunk_ents[c]):
         off[k] = len(ents)
@@ -54,7 +66,7 @@ for c in order:
             ents.append(f'.{{ .tree = {t}, .kind = {kind}, .p = .{{ {", ".join(map(str, p))} }} }}')
         ln[k] = len(ents) - off[k]
     lines += [
-        f'    .{{ .bx = {c[0] * 16}, .bz = {c[1] * 16},',
+        f'    .{{ .bx = {c[0] * 16}, .bz = {c[1] * 16}, .later = {sum(weight[t] for t in later[i])}, .later_mask = {sum(1 << t for t in later[i])},',
         f'      .key_off = .{{ {", ".join(map(str, off))} }},',
         f'      .key_len = .{{ {", ".join(map(str, ln))} }},',
         f'      .ents = &[_]Ent{{ {", ".join(ents)} }} }},',

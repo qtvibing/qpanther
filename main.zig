@@ -103,6 +103,10 @@ fn score(s1: u64) u32 {
                 }
             }
         }
+        var add = c.later;
+        var ov = mask & c.later_mask;
+        while (ov != 0) : (ov &= ov - 1) add -= T.WEIGHT[@ctz(ov)];
+        if (sc + add < T.MIN_SCORE) break;
     }
     return sc;
 }
