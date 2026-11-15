@@ -79,38 +79,32 @@ fn decode(r: *X) Decoded {
     return .{ .kind = 1, .p = .{ h, fhd, rad, off, s } };
 }
 
-fn shapeAt(w: u64, s: T.Shape) bool {
-    const bx: i64 = @as(i64, s.x >> 4) * 16;
-    const bz: i64 = @as(i64, s.z >> 4) * 16;
-    var r = chunkRng(w, bx, bz);
-    _ = r.next();
-    var o: u32 = 0;
-    while (o < T.MAXOFF) : (o += 1) {
-        var d = r;
-        const x: i64 = @intCast(d.next() >> 60);
-        const z: i64 = @intCast(d.next() >> 60);
-        if (bx + x == s.x and bz + z == s.z) {
-            const dec = decode(&d);
-            if (dec.kind == s.kind and std.mem.eql(u32, &dec.p, &s.p)) return true;
-        }
-        _ = r.next();
-    }
-    return false;
-}
-
 fn score(s1: u64) u32 {
     const w = worldSeed(s1);
-    var n: u32 = 0;
-    for (T.TREES, 0..) |t, i| {
-        if (n + T.REMAIN[i] < T.MIN_SCORE) break;
-        for (t.shapes) |s| {
-            if (shapeAt(w, s)) {
-                n += T.WEIGHT[i];
-                break;
+    var mask: u32 = 0;
+    var sc: u32 = 0;
+    for (&T.CHUNKS) |*c| {
+        var r = chunkRng(w, c.bx, c.bz);
+        _ = r.next();
+        var prev: u32 = @intCast(r.next() >> 60);
+        var o: u32 = 0;
+        while (o < T.MAXOFF) : (o += 1) {
+            const cur: u32 = @intCast(r.next() >> 60);
+            const key = (prev << 4) | cur;
+            prev = cur;
+            if (c.key_len[key] == 0) continue;
+            var d = r;
+            const dec = decode(&d);
+            for (c.ents[c.key_off[key]..][0..c.key_len[key]]) |e| {
+                const bit = @as(u32, 1) << @intCast(e.tree);
+                if (mask & bit == 0 and dec.kind == e.kind and std.mem.eql(u32, &dec.p, &e.p)) {
+                    mask |= bit;
+                    sc += T.WEIGHT[e.tree];
+                }
             }
         }
     }
-    return n;
+    return sc;
 }
 
 fn stageA(s1: u64, omax: u32) bool {

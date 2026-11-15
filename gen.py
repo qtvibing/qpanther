@@ -12,7 +12,6 @@ KIND = {'pine': 0, 'spruce': 1}
 fits = json.load(open('treefit.json'))
 trees = [r['fits'][level]['shapes'] for r in fits]
 weight = [round(16 * max(0.0, r['fits'][level]['bits'] - math.log2(MAXOFF))) for r in fits]
-remain = [sum(weight[i:]) for i in range(len(weight))]
 
 per_chunk = Counter(c for shapes in trees for c in {(x >> 4, z >> 4) for x, z, _, _ in shapes})
 scan = per_chunk.most_common(1)[0][0]
@@ -23,6 +22,16 @@ for shapes in trees:
             k = ((x & 15) << 4) | (z & 15)
             lut[k >> 5] |= 1 << (k & 31)
 
+order = [c for c, _ in per_chunk.most_common()]
+chunk_ents = {c: {} for c in order}
+for t, shapes in enumerate(trees):
+    if weight[t] == 0:
+        continue
+    for x, z, typ, prm in shapes:
+        k = ((x & 15) << 4) | (z & 15)
+        p = list(prm) + [0] * (5 - len(prm))
+        chunk_ents[(x >> 4, z >> 4)].setdefault(k, set()).add((t, KIND[typ], tuple(p)))
+
 lines = [
     f'pub const FEAT: i64 = {FEAT};',
     f'pub const MAXOFF: u32 = {MAXOFF};',
@@ -32,18 +41,24 @@ lines = [
     f'pub const SCAN_BZ: i64 = {scan[1] * 16};',
     f'pub const MIN_SCORE: u32 = {round(16 * min_bits)};',
     f'pub const WEIGHT = [_]u32{{ {", ".join(map(str, weight))} }};',
-    f'pub const REMAIN = [_]u32{{ {", ".join(map(str, remain))} }};',
     f'pub const LUT = [8]u32{{ {", ".join(map(str, lut))} }};',
-    'pub const Shape = struct { x: i32, z: i32, kind: u8, p: [5]u32 };',
-    'pub const Tree = struct { shapes: []const Shape };',
-    'pub const TREES = [_]Tree{',
+    'pub const Ent = struct { tree: u32, kind: u8, p: [5]u32 };',
+    'pub const Chunk = struct { bx: i64, bz: i64, key_off: [256]u16, key_len: [256]u8, ents: []const Ent };',
+    'pub const CHUNKS = [_]Chunk{',
 ]
-for shapes in trees:
-    rows = []
-    for x, z, typ, prm in shapes:
-        p = list(prm) + [0] * (5 - len(prm))
-        rows.append(f'.{{ .x = {x}, .z = {z}, .kind = {KIND[typ]}, .p = .{{ {", ".join(map(str, p))} }} }}')
-    lines.append(f'    .{{ .shapes = &[_]Shape{{ {", ".join(rows)} }} }},')
+for c in order:
+    ents, off, ln = [], [0] * 256, [0] * 256
+    for k in sorted(chunk_ents[c]):
+        off[k] = len(ents)
+        for t, kind, p in sorted(chunk_ents[c][k]):
+            ents.append(f'.{{ .tree = {t}, .kind = {kind}, .p = .{{ {", ".join(map(str, p))} }} }}')
+        ln[k] = len(ents) - off[k]
+    lines += [
+        f'    .{{ .bx = {c[0] * 16}, .bz = {c[1] * 16},',
+        f'      .key_off = .{{ {", ".join(map(str, off))} }},',
+        f'      .key_len = .{{ {", ".join(map(str, ln))} }},',
+        f'      .ents = &[_]Ent{{ {", ".join(ents)} }} }},',
+    ]
 lines.append('};')
 open('tables.zig', 'w').write('\n'.join(lines) + '\n')
-print(f'{len(trees)} trees, scan chunk {scan}, {sum(bin(v).count("1") for v in lut)} keys', file=sys.stderr)
+print(f'{len(trees)} trees, {len(order)} chunks, scan chunk {scan}, {sum(bin(v).count("1") for v in lut)} keys', file=sys.stderr)
