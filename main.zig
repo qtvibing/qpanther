@@ -102,10 +102,10 @@ fn score(s1: u64, omax: u32) u32 {
     const w = worldSeed(s1);
     var n: u32 = 0;
     for (T.TREES, 0..) |t, i| {
-        if (n + (T.TREES.len - i) < T.MIN_HITS) break;
+        if (n + T.REMAIN[i] < T.MIN_SCORE) break;
         for (t.shapes) |s| {
             if (shapeAt(w, omax, s)) {
-                n += 1;
+                n += T.WEIGHT[i];
                 break;
             }
         }
@@ -147,7 +147,7 @@ fn worker(sh: *Shared) void {
         while (s1 < b) : (s1 += 1) {
             if (!stageA(s1, sh.omax)) continue;
             const n = score(s1, sh.omax);
-            if (n >= T.MIN_HITS) std.debug.print("{x} {d}\n", .{ s1, n });
+            if (n >= T.MIN_SCORE) std.debug.print("{x} {d:.1}\n", .{ s1, @as(f64, @floatFromInt(n)) / 16.0 });
         }
         sh.done[u].store(1, .release);
     }
