@@ -1,7 +1,7 @@
 import json
 from ref import LCG_M, M48, Xoro, decode, decoration_seed, feature_stream, signed64, world_seed
 
-v = json.load(open('jar_vectors.json'))
+v = json.load(open('tests/data/jar_vectors.json'))
 bx, bz = v['rng_chunk']
 for r in v['rng']:
     w = world_seed((int(r['s0'], 0) * LCG_M + 0xB) & M48)

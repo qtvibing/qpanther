@@ -9,7 +9,7 @@ min_bits = float(sys.argv[2]) if len(sys.argv) > 2 else 48
 MAXOFF = 170
 KIND = {'pine': 0, 'spruce': 1}
 
-fits = json.load(open('treefit.json'))
+fits = json.load(open('data/trees.json'))
 trees = [r['fits'][level]['shapes'] for r in fits]
 weight = [round(16 * max(0.0, r['fits'][level]['bits'] - math.log2(MAXOFF))) for r in fits]
 
