@@ -5,3 +5,4 @@ cr.o
 tables.zig
 .zig-cache/
 progress.txt
+build/

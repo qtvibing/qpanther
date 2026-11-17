@@ -72,5 +72,5 @@ for i, c in enumerate(order):
         f'      .ents = &[_]Ent{{ {", ".join(ents)} }} }},',
     ]
 lines.append('};')
-open('tables.zig', 'w').write('\n'.join(lines) + '\n')
+open(sys.argv[3], 'w').write('\n'.join(lines) + '\n')
 print(f'{len(trees)} trees, {len(order)} chunks, scan chunk {scan}, {sum(bin(v).count("1") for v in lut)} keys', file=sys.stderr)
