@@ -1,0 +1,51 @@
+from consts import SCAN_CHUNK
+
+KIND = {'pine': 0, 'spruce': 1}
+
+
+class Tables:
+    def __init__(self, trees_ab, trees_c, weights):
+        self.trees = trees_c
+        self.weight = [round(16 * max(0.0, w)) for w in weights]
+
+        by_chunk = {}
+        for t, (_, shapes) in enumerate(trees_c):
+            if self.weight[t] > 0:
+                for c in {(x >> 4, z >> 4) for x, z, *_ in shapes}:
+                    by_chunk.setdefault(c, set()).add(t)
+        in_chunk = {c: set(v) for c, v in by_chunk.items()}
+        # greedy, chunk with the most weight not covered yet goes first
+        self.chunks, covered = [], set()
+        while by_chunk:
+            best = max(by_chunk, key=lambda c: (sum(self.weight[t] for t in by_chunk[c] - covered), len(by_chunk[c])))
+            self.chunks.append(best)
+            covered |= by_chunk.pop(best)
+        later = [{t for c in self.chunks[i + 1:] for t in in_chunk[c]} for i in range(len(self.chunks))]
+        self.later = [sum(self.weight[t] for t in s) for s in later]
+        self.later_mask = [sum(1 << t for t in s) for s in later]
+
+        self.lut_a = [0] * 8
+        for _, shapes in trees_ab:
+            for x, z, *_ in shapes:
+                if (x >> 4, z >> 4) == SCAN_CHUNK:
+                    k = ((x & 15) << 4) | (z & 15)
+                    self.lut_a[k >> 5] |= 1 << (k & 31)
+
+        ents = {c: {} for c in self.chunks}
+        for t, (_, shapes) in enumerate(trees_c):
+            if self.weight[t] == 0:
+                continue
+            for x, z, typ, prm in shapes:
+                k = ((x & 15) << 4) | (z & 15)
+                p = list(prm) + [0] * (5 - len(prm))
+                ents[(x >> 4, z >> 4)].setdefault(k, set()).add((t, KIND[typ], tuple(p)))
+        self.key_off, self.key_len, self.ents = [], [], []
+        for c in self.chunks:
+            off, ln, rows = [0] * 256, [0] * 256, []
+            for k in sorted(ents[c]):
+                off[k] = len(rows)
+                rows += sorted(ents[c][k])
+                ln[k] = len(rows) - off[k]
+            self.key_off.append(off)
+            self.key_len.append(ln)
+            self.ents.append(rows)
