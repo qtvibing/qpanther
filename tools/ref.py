@@ -1,8 +1,4 @@
-MASK64 = (1 << 64) - 1
-M48 = (1 << 48) - 1
-LCG_M = 0x5DEECE66D
-FEAT = 43 + 10000 * 9
-PINE_MAX_K, FALLEN_MAX_K = 5592405, 209715
+from consts import FALLEN_MAX_K, FEAT, LCG_M, M48, MASK64, PINE_MAX_K
 
 
 def rotl(x, k):
