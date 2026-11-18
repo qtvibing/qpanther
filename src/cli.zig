@@ -5,6 +5,7 @@ pub const no_end = std.math.maxInt(u64);
 pub const Opts = struct {
     omax: u32 = 1,
     threads: usize = 1,
+    out: []const u8 = "found.txt",
     start: u64 = 0,
     end: u64 = no_end,
     unit_log2: u6 = 20,
@@ -25,6 +26,8 @@ pub fn parse(args: []const [:0]const u8) !Opts {
             o.omax = @intCast(try num(v));
         } else if (eq(u8, k, "--threads")) {
             o.threads = @intCast(try num(v));
+        } else if (eq(u8, k, "--out")) {
+            o.out = v;
         } else if (eq(u8, k, "--start")) {
             o.start = try num(v);
         } else if (eq(u8, k, "--end")) {

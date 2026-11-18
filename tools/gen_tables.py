@@ -45,6 +45,7 @@ for t, shapes in enumerate(trees):
         chunk_ents[(x >> 4, z >> 4)].setdefault(k, set()).add((t, KIND[typ], tuple(p)))
 
 lines = [
+    f'pub const ID = "{level} maxoff={MAXOFF} min_bits={min_bits:g}";',
     f'pub const FEAT: i64 = {FEAT};',
     f'pub const MAXOFF: u32 = {MAXOFF};',
     f'pub const PINE_MAX_K: u32 = {PINE_MAX_K};',
@@ -53,6 +54,7 @@ lines = [
     f'pub const SCAN_BZ: i64 = {scan[1] * 16};',
     f'pub const MIN_SCORE: u32 = {round(16 * min_bits)};',
     f'pub const WEIGHT = [_]u32{{ {", ".join(map(str, weight))} }};',
+    'pub const TREE_XZ = [_][2]i32{ ' + ', '.join(f'.{{ {r["tree"][0]}, {r["tree"][1]} }}' for r in fits) + ' };',
     f'pub const LUT = [8]u32{{ {", ".join(map(str, lut))} }};',
     'pub const Ent = struct { tree: u32, kind: u8, p: [5]u32 };',
     'pub const Chunk = struct { bx: i64, bz: i64, later: u32, later_mask: u32, key_off: [256]u16, key_len: [256]u8, ents: []const Ent };',

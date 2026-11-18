@@ -6,3 +6,4 @@ tables.zig
 .zig-cache/
 progress.txt
 build/
+*.progress

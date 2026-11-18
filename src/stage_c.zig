@@ -2,7 +2,13 @@ const std = @import("std");
 const T = @import("tables");
 const rng = @import("rng.zig");
 
-pub fn score(s1: u64) u32 {
+pub const Score = struct { mask: u32, score: u32 };
+
+pub fn toBits(sc: u32) f64 {
+    return @as(f64, @floatFromInt(sc)) / 16.0;
+}
+
+pub fn score(s1: u64) Score {
     const w = rng.worldSeed(s1);
     var mask: u32 = 0;
     var sc: u32 = 0;
@@ -31,5 +37,5 @@ pub fn score(s1: u64) u32 {
         while (ov != 0) : (ov &= ov - 1) add -= T.WEIGHT[@ctz(ov)];
         if (sc + add < T.MIN_SCORE) break;
     }
-    return sc;
+    return .{ .mask = mask, .score = sc };
 }
