@@ -5,7 +5,22 @@ from pathlib import Path
 
 from consts import FALLEN_MAX_K, FEAT, PINE_MAX_K, SCAN_CHUNK
 from fits import fitted_trees, weights
+from ref import chunk_stream, placement_at
 from tables import Tables
+
+PLANT_CHUNKS = [SCAN_CHUNK, (17, -92), (16, -91), (15, -92)]
+
+
+def plant_trees(s1, scan_offset):
+    trees = []
+    for i, (cx, cz) in enumerate(PLANT_CHUNKS):
+        r = chunk_stream(s1, cx * 16, cz * 16)
+        r.next()
+        x, z, typ, prm = placement_at(r, (scan_offset if i == 0 else 1) - 1)
+        if typ == 'fallen':
+            return None
+        trees.append(((cx * 16 + x, cz * 16 + z), [[cx * 16 + x, cz * 16 + z, typ, list(prm)]]))
+    return trees
 
 
 def render(t, ident, maxoff, min_score):
@@ -48,14 +63,23 @@ def main():
     ap.add_argument('--level-c', default='mid')
     ap.add_argument('--maxoff', type=int, default=170)
     ap.add_argument('--min-bits', type=float, default=48.0)
+    ap.add_argument('--plant', type=lambda s: int(s, 0))
+    ap.add_argument('--plant-offset', type=int, default=1)
     a = ap.parse_args()
-    ab, _ = fitted_trees(a.level_ab)
-    c, bits = fitted_trees(a.level_c)
-    t = Tables(ab, c, weights(bits, a.maxoff))
-    ident = f'ab={a.level_ab} c={a.level_c} maxoff={a.maxoff} min_bits={a.min_bits:g}'
+    if a.plant is None:
+        ab, _ = fitted_trees(a.level_ab)
+        c, bits = fitted_trees(a.level_c)
+        t = Tables(ab, c, weights(bits, a.maxoff))
+        ident, min_bits = f'ab={a.level_ab} c={a.level_c} maxoff={a.maxoff} min_bits={a.min_bits:g}', a.min_bits
+    else:
+        c = plant_trees(a.plant, a.plant_offset)
+        if c is None:
+            sys.exit('fallen tree in the plant')
+        t = Tables(c, c, [1.0] * len(c))
+        ident, min_bits = f'planted s1={a.plant:#x} offset={a.plant_offset}', float(len(c))
     out = Path(a.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(render(t, ident, a.maxoff, round(16 * a.min_bits)))
+    out.write_text(render(t, ident, a.maxoff, round(16 * min_bits)))
     keys = sum(bin(v).count('1') for v in t.lut_a)
     print(f'{out}: {len(t.trees)} trees, {len(t.chunks)} c chunks, {keys} a keys', file=sys.stderr)
 
