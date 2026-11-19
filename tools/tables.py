@@ -1,6 +1,12 @@
 from consts import SCAN_CHUNK
 
-KIND = {'pine': 0, 'spruce': 1}
+
+def shape_bits(typ, prm):
+    if typ == 'pine':
+        h, fh, r = prm
+        return 0, ((h - 6) * 2 + (fh - 3)) * 8 + (r - 1)
+    h, fhd, r, off, s = prm
+    return 1, ((((h - 5) * 2 + (fhd - 1)) * 2 + (r - 2)) * 3 + off) * 2 + s
 
 
 class Tables:
@@ -37,14 +43,15 @@ class Tables:
                 continue
             for x, z, typ, prm in shapes:
                 k = ((x & 15) << 4) | (z & 15)
-                p = list(prm) + [0] * (5 - len(prm))
-                ents[(x >> 4, z >> 4)].setdefault(k, set()).add((t, KIND[typ], tuple(p)))
+                e = ents[(x >> 4, z >> 4)].setdefault(k, {}).setdefault(t, [0] * 6)
+                which, idx = shape_bits(typ, prm)
+                e[3 * which + idx // 32] |= 1 << (idx % 32)
         self.key_off, self.key_len, self.ents = [], [], []
         for c in self.chunks:
             off, ln, rows = [0] * 256, [0] * 256, []
             for k in sorted(ents[c]):
                 off[k] = len(rows)
-                rows += sorted(ents[c][k])
+                rows += [(t, bits) for t, bits in sorted(ents[c][k].items())]
                 ln[k] = len(rows) - off[k]
             self.key_off.append(off)
             self.key_len.append(ln)

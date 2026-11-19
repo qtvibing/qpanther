@@ -59,22 +59,31 @@ pub fn chunkRng(w: u64, bx: i64, bz: i64) X {
     return X.init(dec +% @as(u64, @bitCast(T.FEAT)));
 }
 
-pub const Decoded = struct { kind: u8, p: [5]u32 };
+pub const Tree = struct { kind: enum { pine, spruce, fallen }, idx: u32, p: [5]u32 };
 
-pub fn decode(r: *X) Decoded {
+pub fn decode(r: *X) Tree {
     if (r.next() >> 40 <= T.PINE_MAX_K) {
         const h = 6 + r.nextInt(5);
         _ = r.nextInt(1);
         const fh = 3 + r.nextInt(2);
         const rad = 1 + r.nextInt(h - fh + 1);
-        return .{ .kind = 0, .p = .{ h, fh, rad, 0, 0 } };
+        return .{ .kind = .pine, .idx = ((h - 6) * 2 + (fh - 3)) * 8 + (rad - 1), .p = .{ h, fh, rad, 0, 0 } };
     }
-    if (r.next() >> 40 <= T.FALLEN_MAX_K) return .{ .kind = 2, .p = .{ 0, 0, 0, 0, 0 } };
+    if (r.next() >> 40 <= T.FALLEN_MAX_K) return .{ .kind = .fallen, .idx = 0, .p = .{ 0, 0, 0, 0, 0 } };
     var h = 5 + r.nextInt(3);
     h += r.nextInt(2);
     const fhd = 1 + r.nextInt(2);
     const rad = 2 + r.nextInt(2);
     const off = r.nextInt(3);
     const s = r.nextInt(2);
-    return .{ .kind = 1, .p = .{ h, fhd, rad, off, s } };
+    return .{ .kind = .spruce, .idx = ((((h - 5) * 2 + (fhd - 1)) * 2 + (rad - 2)) * 3 + off) * 2 + s, .p = .{ h, fhd, rad, off, s } };
+}
+
+pub fn shapeBit(bits: *const [6]u32, t: Tree) bool {
+    const base: u32 = switch (t.kind) {
+        .pine => 0,
+        .spruce => 3,
+        .fallen => return false,
+    };
+    return (bits[base + t.idx / 32] >> @intCast(t.idx % 32)) & 1 != 0;
 }

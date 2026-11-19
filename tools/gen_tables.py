@@ -39,13 +39,13 @@ def render(t, ident, maxoff, min_score):
         f'pub const WEIGHT = [_]u32{{ {w(t.weight)} }};',
         'pub const TREE_XZ = [_][2]i32{ ' + ', '.join(f'.{{ {x}, {z} }}' for (x, z), _ in t.trees) + ' };',
         f'pub const LUT = [8]u32{{ {w(t.lut_a)} }};',
-        'pub const Ent = struct { tree: u32, kind: u8, p: [5]u32 };',
+        'pub const Ent = struct { tree: u32, bits: [6]u32 };',
         'pub const Chunk = struct { bx: i64, bz: i64, later: u32, later_mask: u32, '
         'key_off: [256]u16, key_len: [256]u8, ents: []const Ent };',
         'pub const CHUNKS = [_]Chunk{',
     ]
     for i, (cx, cz) in enumerate(t.chunks):
-        ents = ', '.join(f'.{{ .tree = {r[0]}, .kind = {r[1]}, .p = .{{ {w(r[2])} }} }}' for r in t.ents[i])
+        ents = ', '.join(f'.{{ .tree = {r[0]}, .bits = .{{ {w(r[1])} }} }}' for r in t.ents[i])
         lines += [
             f'    .{{ .bx = {cx * 16}, .bz = {cz * 16}, .later = {t.later[i]}, .later_mask = {t.later_mask[i]},',
             f'      .key_off = .{{ {w(t.key_off[i])} }},',

@@ -1,4 +1,3 @@
-const std = @import("std");
 const T = @import("tables");
 const rng = @import("rng.zig");
 
@@ -26,7 +25,7 @@ pub fn score(s1: u64) Score {
             const dec = rng.decode(&d);
             for (c.ents[c.key_off[key]..][0..c.key_len[key]]) |e| {
                 const bit = @as(u32, 1) << @intCast(e.tree);
-                if (mask & bit == 0 and dec.kind == e.kind and std.mem.eql(u32, &dec.p, &e.p)) {
+                if (mask & bit == 0 and rng.shapeBit(&e.bits, dec)) {
                     mask |= bit;
                     sc += T.WEIGHT[e.tree];
                 }
