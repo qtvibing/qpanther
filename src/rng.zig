@@ -79,6 +79,11 @@ pub fn decode(r: *X) Tree {
     return .{ .kind = .spruce, .idx = ((((h - 5) * 2 + (fhd - 1)) * 2 + (rad - 2)) * 3 + off) * 2 + s, .p = .{ h, fhd, rad, off, s } };
 }
 
+pub fn inBitmap(r: X, e: *const [6]u32) bool {
+    var d = r;
+    return shapeBit(e, decode(&d));
+}
+
 pub fn shapeBit(bits: *const [6]u32, t: Tree) bool {
     const base: u32 = switch (t.kind) {
         .pine => 0,

@@ -10,7 +10,7 @@ pub fn survives(s1: u64, omax: u32) bool {
         const cur: u32 = @intCast(r.next() >> 60);
         const key = (prev << 4) | cur;
         prev = cur;
-        if ((T.LUT[key >> 5] >> @intCast(key & 31)) & 1 != 0) return true;
+        if ((T.LUT_A[key >> 5] >> @intCast(key & 31)) & 1 != 0 and rng.inBitmap(r, &T.SHAPES_AB[T.SLOT_AB[key]])) return true;
     }
     return false;
 }

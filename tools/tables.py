@@ -30,12 +30,22 @@ class Tables:
         self.later = [sum(self.weight[t] for t in s) for s in later]
         self.later_mask = [sum(1 << t for t in s) for s in later]
 
-        self.lut_a = [0] * 8
+        merged = {}
         for _, shapes in trees_ab:
-            for x, z, *_ in shapes:
+            for x, z, typ, prm in shapes:
                 if (x >> 4, z >> 4) == SCAN_CHUNK:
-                    k = ((x & 15) << 4) | (z & 15)
-                    self.lut_a[k >> 5] |= 1 << (k & 31)
+                    m = merged.setdefault(((x & 15) << 4) | (z & 15), [0] * 6)
+                    which, idx = shape_bits(typ, prm)
+                    m[3 * which + idx // 32] |= 1 << (idx % 32)
+        self.lut_a = [0] * 8
+        self.slot_ab = [0xFFFF] * 256
+        self.shapes_ab = []
+        for k, m in sorted(merged.items()):
+            self.lut_a[k >> 5] |= 1 << (k & 31)
+            self.slot_ab[k] = len(self.shapes_ab)
+            self.shapes_ab.append(m)
+        if not self.shapes_ab:
+            self.shapes_ab = [[0] * 6]
 
         ents = {c: {} for c in self.chunks}
         for t, (_, shapes) in enumerate(trees_c):
