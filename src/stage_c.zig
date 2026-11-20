@@ -7,8 +7,7 @@ pub fn toBits(sc: u32) f64 {
     return @as(f64, @floatFromInt(sc)) / 16.0;
 }
 
-pub fn score(s1: u64) Score {
-    const w = rng.worldSeed(s1);
+pub fn score(w: u64, min_score: u32) Score {
     var mask: u32 = 0;
     var sc: u32 = 0;
     for (&T.CHUNKS) |*c| {
@@ -34,7 +33,7 @@ pub fn score(s1: u64) Score {
         var add = c.later;
         var ov = mask & c.later_mask;
         while (ov != 0) : (ov &= ov - 1) add -= T.WEIGHT[@ctz(ov)];
-        if (sc + add < T.MIN_SCORE) break;
+        if (sc + add < min_score) break;
     }
     return .{ .mask = mask, .score = sc };
 }

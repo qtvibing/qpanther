@@ -28,7 +28,7 @@ fn worker(sh: *Shared) void {
         var s1 = lo;
         while (s1 < hi) : (s1 += 1) {
             if (!stage_a.survives(s1, o.omax)) continue;
-            const s = stage_c.score(s1);
+            const s = stage_c.score(rng.worldSeed(s1), T.MIN_SCORE);
             if (s.score >= T.MIN_SCORE) sh.reporter.report(s1, rng.worldSeed(s1), s);
         }
         sh.done[u].store(1, .release);
