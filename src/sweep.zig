@@ -10,13 +10,15 @@ const SPACE: u64 = 1 << 32;
 const Shared = struct {
     start: u64,
     end: u64,
+    min_score: u32,
     n_units: u64,
     next_unit: std.atomic.Value(u64) = .init(0),
+    units_done: std.atomic.Value(u64) = .init(0),
     hits: std.atomic.Value(u64) = .init(0),
 };
 
 fn world(i: u64) u64 {
-    return i;
+    return @bitCast(@as(i64, @as(i32, @bitCast(@as(u32, @truncate(i))))));
 }
 
 fn worker(sh: *Shared) void {
@@ -28,14 +30,16 @@ fn worker(sh: *Shared) void {
         const hi = @min(lo + UNIT, sh.end);
         var i = lo;
         while (i < hi) : (i += 1) {
-            const s = stage_c.score(world(i), T.MIN_SCORE);
-            if (s.score < T.MIN_SCORE) continue;
+            const s = stage_c.score(world(i), sh.min_score);
+            if (s.score < sh.min_score) continue;
             hits += 1;
             var buf: [512]u8 = undefined;
             var wr = std.Io.Writer.fixed(&buf);
             report.writeScore(&wr, s) catch {};
             std.debug.print("HIT seed={d} {s}\n", .{ @as(i64, @bitCast(world(i))), wr.buffered() });
         }
+        const d = sh.units_done.fetchAdd(1, .monotonic) + 1;
+        if (d % 64 == 0 or d == sh.n_units) std.debug.print("progress {d}/{d} units\n", .{ d, sh.n_units });
     }
     _ = sh.hits.fetchAdd(hits, .monotonic);
 }
@@ -43,10 +47,11 @@ fn worker(sh: *Shared) void {
 pub fn run(gpa: std.mem.Allocator, o: cli.Opts) !void {
     const end = if (o.end == cli.no_end) SPACE else o.end;
     if (end > SPACE or o.start >= end) return error.BadRange;
-    var sh: Shared = .{ .start = o.start, .end = end, .n_units = (end - o.start + UNIT - 1) / UNIT };
+    const min_score: u32 = if (o.min_bits) |b| stage_c.fromBits(b) else T.MIN_SCORE;
+    var sh: Shared = .{ .start = o.start, .end = end, .min_score = min_score, .n_units = (end - o.start + UNIT - 1) / UNIT };
     const threads = try gpa.alloc(std.Thread, o.threads);
     defer gpa.free(threads);
     for (threads) |*t| t.* = try std.Thread.spawn(.{}, worker, .{&sh});
     for (threads) |t| t.join();
-    std.debug.print("done: {d} seeds, {d} hits\n", .{ end - o.start, sh.hits.load(.monotonic) });
+    std.debug.print("done: {d} seeds, {d} hits >= {d:.1} bits\n", .{ end - o.start, sh.hits.load(.monotonic), stage_c.toBits(min_score) });
 }

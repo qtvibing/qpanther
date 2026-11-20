@@ -9,6 +9,7 @@ pub const Opts = struct {
     start: u64 = 0,
     end: u64 = no_end,
     unit_log2: u6 = 20,
+    min_bits: ?f64 = null,
 };
 
 fn num(s: []const u8) !u64 {
@@ -34,6 +35,8 @@ pub fn parse(args: []const [:0]const u8) !Opts {
             o.end = try num(v);
         } else if (eq(u8, k, "--unit-log2")) {
             o.unit_log2 = @intCast(try num(v));
+        } else if (eq(u8, k, "--min-bits")) {
+            o.min_bits = try std.fmt.parseFloat(f64, v);
         } else return error.UnknownOption;
     }
     return o;

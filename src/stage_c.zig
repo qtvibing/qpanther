@@ -3,6 +3,10 @@ const rng = @import("rng.zig");
 
 pub const Score = struct { mask: u32, score: u32 };
 
+pub fn fromBits(b: f64) u32 {
+    return @intFromFloat(@round(b * 16));
+}
+
 pub fn toBits(sc: u32) f64 {
     return @as(f64, @floatFromInt(sc)) / 16.0;
 }
