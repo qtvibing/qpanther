@@ -8,6 +8,7 @@ pub const Opts = struct {
     out: []const u8 = "found.txt",
     start: u64 = 0,
     end: u64 = no_end,
+    lanes: usize = 8,
     unit_log2: u6 = 20,
     min_bits: ?f64 = null,
 };
@@ -33,6 +34,9 @@ pub fn parse(args: []const [:0]const u8) !Opts {
             o.start = try num(v);
         } else if (eq(u8, k, "--end")) {
             o.end = try num(v);
+        } else if (eq(u8, k, "--lanes")) {
+            o.lanes = @intCast(try num(v));
+            if (o.lanes < 2 or o.lanes > 64 or o.lanes & (o.lanes - 1) != 0) return error.BadLanes;
         } else if (eq(u8, k, "--unit-log2")) {
             o.unit_log2 = @intCast(try num(v));
         } else if (eq(u8, k, "--min-bits")) {

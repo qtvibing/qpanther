@@ -27,6 +27,13 @@ const Sink = struct {
 };
 
 fn worker(sh: *Shared) void {
+    switch (sh.opts.lanes) {
+        inline 2, 4, 8, 16, 32, 64 => |l| scanUnits(l, sh),
+        else => unreachable,
+    }
+}
+
+fn scanUnits(comptime L: usize, sh: *Shared) void {
     const o = sh.opts;
     const unit: u64 = @as(u64, 1) << o.unit_log2;
     var sink: Sink = .{ .sh = sh };
@@ -35,7 +42,7 @@ fn worker(sh: *Shared) void {
         if (u >= sh.n_units) return;
         const lo = o.start + u * unit;
         const hi = @min(lo + unit, o.end);
-        stage_a.Scan(8).run(lo, hi, o.omax, &sink);
+        stage_a.Scan(L).run(lo, hi, o.omax, &sink);
         sh.done[u].store(1, .release);
     }
 }

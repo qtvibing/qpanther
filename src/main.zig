@@ -1,5 +1,6 @@
 const std = @import("std");
 const cli = @import("cli.zig");
+const check = @import("check.zig");
 const run = @import("run.zig");
 const sweep = @import("sweep.zig");
 
@@ -17,5 +18,7 @@ fn dispatch(init: std.process.Init, args: []const [:0]const u8) !void {
         try run.run(init.io, init.gpa, try cli.parse(args[2..]));
     } else if (std.mem.eql(u8, args[1], "sweep")) {
         try sweep.run(init.gpa, try cli.parse(args[2..]));
+    } else if (std.mem.eql(u8, args[1], "check-a")) {
+        try check.checkA(init.gpa, try cli.parse(args[2..]));
     } else return error.Usage;
 }
