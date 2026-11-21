@@ -17,20 +17,25 @@ const Shared = struct {
     next_unit: std.atomic.Value(u64) = .init(0),
 };
 
+const Sink = struct {
+    sh: *Shared,
+
+    pub fn survivor(self: *Sink, s1: u64) void {
+        const s = stage_c.score(rng.worldSeed(s1), T.MIN_SCORE);
+        if (s.score >= T.MIN_SCORE) self.sh.reporter.report(s1, rng.worldSeed(s1), s);
+    }
+};
+
 fn worker(sh: *Shared) void {
     const o = sh.opts;
     const unit: u64 = @as(u64, 1) << o.unit_log2;
+    var sink: Sink = .{ .sh = sh };
     while (true) {
         const u = sh.next_unit.fetchAdd(1, .monotonic);
         if (u >= sh.n_units) return;
         const lo = o.start + u * unit;
         const hi = @min(lo + unit, o.end);
-        var s1 = lo;
-        while (s1 < hi) : (s1 += 1) {
-            if (!stage_a.survives(s1, o.omax)) continue;
-            const s = stage_c.score(rng.worldSeed(s1), T.MIN_SCORE);
-            if (s.score >= T.MIN_SCORE) sh.reporter.report(s1, rng.worldSeed(s1), s);
-        }
+        stage_a.Scan(8).run(lo, hi, o.omax, &sink);
         sh.done[u].store(1, .release);
     }
 }
