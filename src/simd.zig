@@ -53,7 +53,8 @@ pub fn Vec(comptime L: usize) type {
         };
 
         fn jlong(a: V, b: V) V {
-            return ((a & splat(0xFFFFFFFF00000000)) +% shr(b, 32)) | splat(1);
+            const sext = (shr(b, 32) ^ splat(0x80000000)) -% splat(0x80000000);
+            return ((a & splat(0xFFFFFFFF00000000)) +% sext) | splat(1);
         }
 
         pub const Scales = struct { xs: V, zs: V };
