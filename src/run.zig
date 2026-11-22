@@ -86,11 +86,19 @@ pub fn run(io: Io, gpa: std.mem.Allocator, opts_in: cli.Opts) !void {
     const t0 = nowNs(io);
     for (threads) |*t| t.* = try std.Thread.spawn(.{}, worker, .{&sh});
     var frontier: u64 = 0;
+    var last_save: u64 = t0;
     while (true) {
-        io.sleep(.fromMilliseconds(200), .awake) catch {};
+        io.sleep(.fromMilliseconds(20), .awake) catch {};
         while (frontier < n_units and done[frontier].load(.acquire) == 1) frontier += 1;
+        const now = nowNs(io);
         if (frontier == n_units) break;
-        try progress.save(io, progress_path, o.start + frontier * unit, o.omax);
+        if (now - last_save >= 2_000_000_000) {
+            last_save = now;
+            try progress.save(io, progress_path, o.start + frontier * unit, o.omax);
+            const el = @as(f64, @floatFromInt(now - t0)) * 1e-9;
+            const seeds: f64 = @floatFromInt(sh.seeds.load(.monotonic));
+            std.debug.print("\rs1 {x} {d:.3}% {d:.1} Mseeds/s", .{ o.start + frontier * unit, 100.0 * @as(f64, @floatFromInt(frontier)) / @as(f64, @floatFromInt(n_units)), seeds / el * 1e-6 });
+        }
     }
     for (threads) |t| t.join();
     try progress.save(io, progress_path, o.end, o.omax);

@@ -9,7 +9,7 @@ pub const Opts = struct {
     start: u64 = 0,
     end: u64 = no_end,
     lanes: usize = 64,
-    unit_log2: u6 = 20,
+    unit_log2: u6 = 24,
     min_bits: ?f64 = null,
 };
 
