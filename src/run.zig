@@ -9,12 +9,19 @@ const cli = @import("cli.zig");
 
 const Io = std.Io;
 
+fn nowNs(io: Io) u64 {
+    return @intCast(Io.Clock.awake.now(io).nanoseconds);
+}
+
 const Shared = struct {
+    io: Io,
     opts: cli.Opts,
     reporter: *Reporter,
     n_units: u64,
     done: []std.atomic.Value(u8),
     next_unit: std.atomic.Value(u64) = .init(0),
+    seeds: std.atomic.Value(u64) = .init(0),
+    busy_ns: std.atomic.Value(u64) = .init(0),
 };
 
 const Sink = struct {
@@ -37,14 +44,17 @@ fn scanUnits(comptime L: usize, sh: *Shared) void {
     const o = sh.opts;
     const unit: u64 = @as(u64, 1) << o.unit_log2;
     var sink: Sink = .{ .sh = sh };
+    const t_begin = nowNs(sh.io);
     while (true) {
         const u = sh.next_unit.fetchAdd(1, .monotonic);
-        if (u >= sh.n_units) return;
+        if (u >= sh.n_units) break;
         const lo = o.start + u * unit;
         const hi = @min(lo + unit, o.end);
         stage_a.Scan(L).run(lo, hi, o.omax, &sink);
+        _ = sh.seeds.fetchAdd(hi - lo, .monotonic);
         sh.done[u].store(1, .release);
     }
+    _ = sh.busy_ns.fetchAdd(nowNs(sh.io) - t_begin, .monotonic);
 }
 
 pub fn run(io: Io, gpa: std.mem.Allocator, opts_in: cli.Opts) !void {
@@ -69,10 +79,11 @@ pub fn run(io: Io, gpa: std.mem.Allocator, opts_in: cli.Opts) !void {
     const done = try gpa.alloc(std.atomic.Value(u8), n_units);
     defer gpa.free(done);
     for (done) |*d| d.* = .init(0);
-    var sh: Shared = .{ .opts = o, .reporter = &reporter, .n_units = n_units, .done = done };
+    var sh: Shared = .{ .io = io, .opts = o, .reporter = &reporter, .n_units = n_units, .done = done };
 
     const threads = try gpa.alloc(std.Thread, o.threads);
     defer gpa.free(threads);
+    const t0 = nowNs(io);
     for (threads) |*t| t.* = try std.Thread.spawn(.{}, worker, .{&sh});
     var frontier: u64 = 0;
     while (true) {
@@ -83,5 +94,9 @@ pub fn run(io: Io, gpa: std.mem.Allocator, opts_in: cli.Opts) !void {
     }
     for (threads) |t| t.join();
     try progress.save(io, progress_path, o.end, o.omax);
-    std.debug.print("done {d} seeds\n", .{o.end - o.start});
+    const el = @as(f64, @floatFromInt(nowNs(io) - t0)) * 1e-9;
+    const seeds: f64 = @floatFromInt(sh.seeds.load(.monotonic));
+    const busy = @as(f64, @floatFromInt(sh.busy_ns.load(.monotonic))) * 1e-9;
+    std.debug.print("done omax {d} lanes {d} threads {d}: {d:.0} seeds in {d:.2} s\n", .{ o.omax, o.lanes, o.threads, seeds, el });
+    std.debug.print("total {d:.2} Mseeds/s, per thread {d:.2} Mseeds/s\n", .{ seeds / el * 1e-6, seeds / busy * 1e-6 });
 }

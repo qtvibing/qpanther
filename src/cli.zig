@@ -8,7 +8,7 @@ pub const Opts = struct {
     out: []const u8 = "found.txt",
     start: u64 = 0,
     end: u64 = no_end,
-    lanes: usize = 8,
+    lanes: usize = 64,
     unit_log2: u6 = 20,
     min_bits: ?f64 = null,
 };
