@@ -7,3 +7,5 @@ tables.zig
 progress.txt
 build/
 *.progress
+results/
+*.progress.tmp
