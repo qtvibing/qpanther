@@ -1,11 +1,6 @@
-found.txt
-__pycache__/
-cr
-cr.o
-tables.zig
-.zig-cache/
-progress.txt
 build/
-*.progress
+.zig-cache/
+__pycache__/
 results/
+*.progress
 *.progress.tmp
