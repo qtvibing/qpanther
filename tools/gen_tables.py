@@ -40,6 +40,7 @@ def render(t, ident, maxoff, min_score):
         'pub const TREE_XZ = [_][2]i32{ ' + ', '.join(f'.{{ {x}, {z} }}' for (x, z), _ in t.trees) + ' };',
         f'pub const LUT_A = [8]u32{{ {w(t.lut_a)} }};',
         f'pub const SLOT_AB = [256]u16{{ {w(t.slot_ab)} }};',
+        f'pub const CLS_AB = [256]u8{{ {w(t.cls_ab)} }};',
         'pub const SHAPES_AB = [_][6]u32{ ' + ', '.join('.{ ' + w(row) + ' }' for row in t.shapes_ab) + ' };',
         'pub const Ent = struct { tree: u32, bits: [6]u32 };',
         'pub const Chunk = struct { bx: i64, bz: i64, later: u32, later_mask: u32, '

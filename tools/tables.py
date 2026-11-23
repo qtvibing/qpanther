@@ -40,7 +40,9 @@ class Tables:
         self.lut_a = [0] * 8
         self.slot_ab = [0xFFFF] * 256
         self.shapes_ab = []
+        self.cls_ab = [0] * 256
         for k, m in sorted(merged.items()):
+            self.cls_ab[k] = int(any(m[0:3])) | int(any(m[3:6])) << 1
             self.lut_a[k >> 5] |= 1 << (k & 31)
             self.slot_ab[k] = len(self.shapes_ab)
             self.shapes_ab.append(m)
