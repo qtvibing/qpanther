@@ -45,9 +45,11 @@ pub fn Scan(comptime L: usize) type {
                     while (m != 0) : (m &= m - 1) {
                         const i = @ctz(m);
                         const k: usize = @intCast(keys[i]);
-                        var d = r.lane(i);
-                        const pine = d.next() >> 40 <= T.PINE_MAX_K;
-                        if (T.CLS_AB[k] & @as(u8, if (pine) 1 else 2) == 0) continue;
+                        if (T.CLS_AB[k] != 3) {
+                            var d = r.lane(i);
+                            const pine = d.next() >> 40 <= T.PINE_MAX_K;
+                            if (T.CLS_AB[k] & @as(u8, if (pine) 1 else 2) == 0) continue;
+                        }
                         if (rng.inBitmap(r.lane(i), &T.SHAPES_AB[T.SLOT_AB[k]])) surv |= @as(S.Mask, 1) << @intCast(i);
                     }
                 }
