@@ -1,7 +1,10 @@
 const T = @import("tables");
 const rng = @import("rng.zig");
+const simd = @import("simd.zig");
 
 pub const Score = struct { mask: u32, score: u32 };
+
+pub const BATCH = 8;
 
 pub fn fromBits(b: f64) u32 {
     return @intFromFloat(@round(b * 16));
@@ -11,9 +14,27 @@ pub fn toBits(sc: u32) f64 {
     return @as(f64, @floatFromInt(sc)) / 16.0;
 }
 
+fn credit(c: *const T.Chunk, key: u32, d: rng.X, s: *Score) void {
+    var r = d;
+    const dec = rng.decode(&r);
+    for (c.ents[c.key_off[key]..][0..c.key_len[key]]) |e| {
+        const bit = @as(u32, 1) << @intCast(e.tree);
+        if (s.mask & bit == 0 and rng.shapeBit(&e.bits, dec)) {
+            s.mask |= bit;
+            s.score += T.WEIGHT[e.tree];
+        }
+    }
+}
+
+fn hopeless(c: *const T.Chunk, s: Score, min_score: u32) bool {
+    var add = c.later;
+    var overlap = s.mask & c.later_mask;
+    while (overlap != 0) : (overlap &= overlap - 1) add -= T.WEIGHT[@ctz(overlap)];
+    return s.score + add < min_score;
+}
+
 pub fn score(w: u64, min_score: u32) Score {
-    var mask: u32 = 0;
-    var sc: u32 = 0;
+    var s: Score = .{ .mask = 0, .score = 0 };
     for (&T.CHUNKS) |*c| {
         var r = rng.chunkRng(w, c.bx, c.bz);
         _ = r.next();
@@ -23,21 +44,37 @@ pub fn score(w: u64, min_score: u32) Score {
             const cur: u32 = @intCast(r.next() >> 60);
             const key = (prev << 4) | cur;
             prev = cur;
-            if (c.key_len[key] == 0) continue;
-            var d = r;
-            const dec = rng.decode(&d);
-            for (c.ents[c.key_off[key]..][0..c.key_len[key]]) |e| {
-                const bit = @as(u32, 1) << @intCast(e.tree);
-                if (mask & bit == 0 and rng.shapeBit(&e.bits, dec)) {
-                    mask |= bit;
-                    sc += T.WEIGHT[e.tree];
+            if (c.key_len[key] != 0) credit(c, key, r, &s);
+        }
+        if (hopeless(c, s, min_score)) break;
+    }
+    return s;
+}
+
+pub fn Batch(comptime L: usize) type {
+    return struct {
+        const S = simd.Vec(L);
+
+        pub fn score(ws: [L]u64, min_score: u32) [L]Score {
+            _ = min_score;
+            const w: S.V = ws;
+            const sc = S.scales(w);
+            var out: [L]Score = @splat(.{ .mask = 0, .score = 0 });
+            for (&T.CHUNKS) |*c| {
+                var r = S.chunkRng(w, sc, c.bx, c.bz);
+                _ = r.next();
+                var prev = S.shr(r.next(), 60);
+                var o: u32 = 0;
+                while (o < T.MAXOFF) : (o += 1) {
+                    const cur = S.shr(r.next(), 60);
+                    const keys: [L]u64 = S.shl(prev, 4) | cur;
+                    prev = cur;
+                    for (keys, 0..) |k, i| {
+                        if (c.key_len[k] != 0) credit(c, @intCast(k), r.lane(i), &out[i]);
+                    }
                 }
             }
+            return out;
         }
-        var add = c.later;
-        var ov = mask & c.later_mask;
-        while (ov != 0) : (ov &= ov - 1) add -= T.WEIGHT[@ctz(ov)];
-        if (sc + add < min_score) break;
-    }
-    return .{ .mask = mask, .score = sc };
+    };
 }
