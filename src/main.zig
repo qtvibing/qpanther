@@ -20,5 +20,7 @@ fn dispatch(init: std.process.Init, args: []const [:0]const u8) !void {
         try sweep.run(init.gpa, try cli.parse(args[2..]));
     } else if (std.mem.eql(u8, args[1], "check-a")) {
         try check.checkA(init.gpa, try cli.parse(args[2..]));
+    } else if (std.mem.eql(u8, args[1], "check-c")) {
+        try check.checkC(try cli.parse(args[2..]));
     } else return error.Usage;
 }

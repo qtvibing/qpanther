@@ -1,5 +1,8 @@
 const std = @import("std");
+const T = @import("tables");
+const rng = @import("rng.zig");
 const stage_a = @import("stage_a.zig");
+const stage_c = @import("stage_c.zig");
 const Opts = @import("cli.zig").Opts;
 const no_end = @import("cli.zig").no_end;
 
@@ -26,5 +29,26 @@ pub fn checkA(gpa: std.mem.Allocator, o: Opts) !void {
         bad += @intFromBool(want != have);
     }
     std.debug.print("check-a omax {d} lanes {d}: {d} seeds {d} surv {d} bad\n", .{ o.omax, o.lanes, o.end - o.start, c.got.items.len, bad });
+    if (bad != 0) return error.Mismatch;
+}
+
+pub fn checkC(o: Opts) !void {
+    if (o.end == no_end) return error.BadRange;
+    const L = stage_c.BATCH;
+    const min_score: u32 = if (o.min_bits) |b| stage_c.fromBits(b) else T.MIN_SCORE;
+    var bad: usize = 0;
+    var seen_hits: usize = 0;
+    var s1 = o.start;
+    while (s1 < o.end) : (s1 += L) {
+        var ws: [L]u64 = undefined;
+        for (&ws, 0..) |*w, i| w.* = rng.worldSeed(@min(s1 + i, o.end - 1));
+        const got = stage_c.Batch(L).score(ws, min_score);
+        for (got, ws) |g, w| {
+            const want = stage_c.score(w, min_score);
+            bad += @intFromBool(g.mask != want.mask or g.score != want.score);
+            seen_hits += @intFromBool(want.mask != 0);
+        }
+    }
+    std.debug.print("check-c min_score {d}: {d} seeds {d} w/ trees {d} bad\n", .{ min_score, o.end - o.start, seen_hits, bad });
     if (bad != 0) return error.Mismatch;
 }
