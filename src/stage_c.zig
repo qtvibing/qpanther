@@ -56,11 +56,12 @@ pub fn Batch(comptime L: usize) type {
         const S = simd.Vec(L);
 
         pub fn score(ws: [L]u64, min_score: u32) [L]Score {
-            _ = min_score;
             const w: S.V = ws;
             const sc = S.scales(w);
             var out: [L]Score = @splat(.{ .mask = 0, .score = 0 });
+            var alive: S.Mask = ~@as(S.Mask, 0);
             for (&T.CHUNKS) |*c| {
+                if (alive == 0) break;
                 var r = S.chunkRng(w, sc, c.bx, c.bz);
                 _ = r.next();
                 var prev = S.shr(r.next(), 60);
@@ -70,8 +71,11 @@ pub fn Batch(comptime L: usize) type {
                     const keys: [L]u64 = S.shl(prev, 4) | cur;
                     prev = cur;
                     for (keys, 0..) |k, i| {
-                        if (c.key_len[k] != 0) credit(c, @intCast(k), r.lane(i), &out[i]);
+                        if (alive >> @intCast(i) & 1 != 0 and c.key_len[k] != 0) credit(c, @intCast(k), r.lane(i), &out[i]);
                     }
+                }
+                for (out, 0..) |s, i| {
+                    if (alive >> @intCast(i) & 1 != 0 and hopeless(c, s, min_score)) alive &= ~(@as(S.Mask, 1) << @intCast(i));
                 }
             }
             return out;
