@@ -24,12 +24,29 @@ const Shared = struct {
     busy_ns: std.atomic.Value(u64) = .init(0),
 };
 
+const C_LANES = stage_c.BATCH;
+
 const Sink = struct {
     sh: *Shared,
+    buf: [C_LANES]u64 = undefined,
+    n: usize = 0,
 
     pub fn survivor(self: *Sink, s1: u64) void {
-        const s = stage_c.score(rng.worldSeed(s1), T.MIN_SCORE);
-        if (s.score >= T.MIN_SCORE) self.sh.reporter.report(s1, rng.worldSeed(s1), s);
+        self.buf[self.n] = s1;
+        self.n += 1;
+        if (self.n == C_LANES) self.flush();
+    }
+
+    // trying to avoid losing the buffer if it crashes
+    pub fn flush(self: *Sink) void {
+        if (self.n == 0) return;
+        var ws: [C_LANES]u64 = undefined;
+        for (&ws, 0..) |*w, i| w.* = rng.worldSeed(self.buf[if (i < self.n) i else 0]);
+        const res = stage_c.Batch(C_LANES).score(ws, T.MIN_SCORE);
+        for (res[0..self.n], 0..) |s, i| {
+            if (s.score >= T.MIN_SCORE) self.sh.reporter.report(self.buf[i], ws[i], s);
+        }
+        self.n = 0;
     }
 };
 
@@ -51,6 +68,7 @@ fn scanUnits(comptime L: usize, sh: *Shared) void {
         const lo = o.start + u * unit;
         const hi = @min(lo + unit, o.end);
         stage_a.Scan(L).run(lo, hi, o.omax, &sink);
+        sink.flush();
         _ = sh.seeds.fetchAdd(hi - lo, .monotonic);
         sh.done[u].store(1, .release);
     }
