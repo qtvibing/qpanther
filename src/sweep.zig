@@ -4,6 +4,7 @@ const stage_c = @import("stage_c.zig");
 const report = @import("report.zig");
 const cli = @import("cli.zig");
 
+const L = stage_c.BATCH;
 const UNIT: u64 = 1 << 22;
 const SPACE: u64 = 1 << 32;
 
@@ -21,6 +22,13 @@ fn world(i: u64) u64 {
     return @bitCast(@as(i64, @as(i32, @bitCast(@as(u32, @truncate(i))))));
 }
 
+fn printHit(w: u64, s: stage_c.Score) void {
+    var buf: [512]u8 = undefined;
+    var wr = std.Io.Writer.fixed(&buf);
+    report.writeScore(&wr, s) catch {};
+    std.debug.print("HIT seed={d} {s}\n", .{ @as(i64, @bitCast(w)), wr.buffered() });
+}
+
 fn worker(sh: *Shared) void {
     var hits: u64 = 0;
     while (true) {
@@ -29,14 +37,15 @@ fn worker(sh: *Shared) void {
         const lo = sh.start + u * UNIT;
         const hi = @min(lo + UNIT, sh.end);
         var i = lo;
-        while (i < hi) : (i += 1) {
-            const s = stage_c.score(world(i), sh.min_score);
-            if (s.score < sh.min_score) continue;
-            hits += 1;
-            var buf: [512]u8 = undefined;
-            var wr = std.Io.Writer.fixed(&buf);
-            report.writeScore(&wr, s) catch {};
-            std.debug.print("HIT seed={d} {s}\n", .{ @as(i64, @bitCast(world(i))), wr.buffered() });
+        while (i < hi) : (i += L) {
+            const n = @min(L, hi - i);
+            var ws: [L]u64 = undefined;
+            for (&ws, 0..) |*w, k| w.* = world(i + @min(k, n - 1));
+            const res = stage_c.Batch(L).score(ws, sh.min_score);
+            for (res[0..n], ws[0..n]) |s, w| if (s.score >= sh.min_score) {
+                hits += 1;
+                printHit(w, s);
+            };
         }
         const d = sh.units_done.fetchAdd(1, .monotonic) + 1;
         if (d % 64 == 0 or d == sh.n_units) std.debug.print("progress {d}/{d} units\n", .{ d, sh.n_units });
