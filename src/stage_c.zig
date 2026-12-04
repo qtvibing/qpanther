@@ -4,7 +4,7 @@ const simd = @import("simd.zig");
 
 pub const Score = struct { mask: u32, score: u32 };
 
-pub const BATCH = 8;
+pub const BATCH = 4;
 
 pub fn fromBits(b: f64) u32 {
     return @intFromFloat(@round(b * 16));
