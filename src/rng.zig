@@ -51,11 +51,16 @@ pub fn worldSeed(s1: u64) u64 {
     return (((s1 >> 16) & 0xFFFFFFFF) << 32) +% @as(u64, @bitCast(b));
 }
 
-pub fn chunkRng(w: u64, bx: i64, bz: i64) X {
+pub const Scales = struct { xs: u64, zs: u64 };
+
+pub fn scales(w: u64) Scales {
     var x = X.init(w);
     const xs = x.jlong() | 1;
-    const zs = x.jlong() | 1;
-    const dec = (@as(u64, @bitCast(bx)) *% xs +% @as(u64, @bitCast(bz)) *% zs) ^ w;
+    return .{ .xs = xs, .zs = x.jlong() | 1 };
+}
+
+pub fn chunkRng(w: u64, sc: Scales, bx: i64, bz: i64) X {
+    const dec = (@as(u64, @bitCast(bx)) *% sc.xs +% @as(u64, @bitCast(bz)) *% sc.zs) ^ w;
     return X.init(dec +% @as(u64, @bitCast(T.FEAT)));
 }
 

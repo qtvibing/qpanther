@@ -3,7 +3,8 @@ const rng = @import("rng.zig");
 const simd = @import("simd.zig");
 
 pub fn survivesScalar(s1: u64, omax: u32) bool {
-    var r = rng.chunkRng(rng.worldSeed(s1), T.SCAN_BX, T.SCAN_BZ);
+    const w = rng.worldSeed(s1);
+    var r = rng.chunkRng(w, rng.scales(w), T.SCAN_BX, T.SCAN_BZ);
     _ = r.next();
     var prev: u32 = @intCast(r.next() >> 60);
     var o: u32 = 0;

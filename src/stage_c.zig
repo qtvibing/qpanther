@@ -34,9 +34,10 @@ fn hopeless(c: *const T.Chunk, s: Score, min_score: u32) bool {
 }
 
 pub fn score(w: u64, min_score: u32) Score {
+    const sc = rng.scales(w);
     var s: Score = .{ .mask = 0, .score = 0 };
     for (&T.CHUNKS) |*c| {
-        var r = rng.chunkRng(w, c.bx, c.bz);
+        var r = rng.chunkRng(w, sc, c.bx, c.bz);
         _ = r.next();
         var prev: u32 = @intCast(r.next() >> 60);
         var o: u32 = 0;
