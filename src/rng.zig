@@ -4,7 +4,7 @@ const T = @import("tables");
 pub const M48: u64 = (1 << 48) - 1;
 pub const LCG_M: u64 = 0x5DEECE66D;
 
-fn mix13(z0: u64) u64 {
+pub fn mix13(z0: u64) u64 {
     var z = (z0 ^ (z0 >> 30)) *% 0xBF58476D1CE4E5B9;
     z = (z ^ (z >> 27)) *% 0x94D049BB133111EB;
     return z ^ (z >> 31);
@@ -19,7 +19,7 @@ pub const X = struct {
         return .{ .lo = mix13(l), .hi = mix13(l +% 0x9E3779B97F4A7C15) };
     }
 
-    pub fn next(s: *X) u64 {
+    pub inline fn next(s: *X) u64 {
         const s0 = s.lo;
         var s1 = s.hi;
         const r = std.math.rotl(u64, s0 +% s1, 17) +% s0;
@@ -29,7 +29,8 @@ pub const X = struct {
         return r;
     }
 
-    pub fn nextInt(s: *X, n: u32) u32 {
+    // inline so const n turns % into a multiply
+    pub inline fn nextInt(s: *X, n: u32) u32 {
         if (n & (n - 1) == 0) return @intCast((@as(u64, n) * (s.next() >> 33)) >> 31);
         while (true) {
             const bits: u32 = @intCast(s.next() >> 33);
@@ -38,7 +39,7 @@ pub const X = struct {
         }
     }
 
-    pub fn jlong(s: *X) u64 {
+    fn jlong(s: *X) u64 {
         const a = s.next() >> 32;
         const b: i64 = @as(i32, @bitCast(@as(u32, @truncate(s.next() >> 32))));
         return (a << 32) +% @as(u64, @bitCast(b));
