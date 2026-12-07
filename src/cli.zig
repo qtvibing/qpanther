@@ -17,6 +17,10 @@ fn num(s: []const u8) !u64 {
     return std.fmt.parseInt(u64, s, 0);
 }
 
+pub fn parseSeed(s: []const u8) !u64 {
+    return @bitCast(try std.fmt.parseInt(i64, s, 0));
+}
+
 pub fn parse(args: []const [:0]const u8) !Opts {
     var o: Opts = .{};
     var i: usize = 0;
@@ -47,6 +51,6 @@ pub fn parse(args: []const [:0]const u8) !Opts {
 }
 
 pub const usage =
-    \\run
+    \\run | sweep | score | stream | check-a | check-c
     \\
 ;
