@@ -40,12 +40,12 @@ pub fn score(w: u64, min_score: u32) Score {
         var r = rng.chunkRng(w, sc, c.bx, c.bz);
         _ = r.next();
         var prev: u32 = @intCast(r.next() >> 60);
-        var o: u32 = 0;
-        while (o < T.MAXOFF) : (o += 1) {
+        var o: u32 = 1;
+        while (o <= T.MAXOFF) : (o += 1) {
             const cur: u32 = @intCast(r.next() >> 60);
             const key = (prev << 4) | cur;
             prev = cur;
-            if (c.key_len[key] != 0) credit(c, key, r, &s);
+            if (c.key_len[key] != 0 and o != 2) credit(c, key, r, &s);
         }
         if (hopeless(c, s, min_score)) break;
     }
@@ -66,11 +66,12 @@ pub fn Batch(comptime L: usize) type {
                 var r = S.chunkRng(w, sc, c.bx, c.bz);
                 _ = r.next();
                 var prev = S.shr(r.next(), 60);
-                var o: u32 = 0;
-                while (o < T.MAXOFF) : (o += 1) {
+                var o: u32 = 1;
+                while (o <= T.MAXOFF) : (o += 1) {
                     const cur = S.shr(r.next(), 60);
                     const keys: [L]u64 = S.shl(prev, 4) | cur;
                     prev = cur;
+                    if (o == 2) continue;
                     for (keys, 0..) |k, i| {
                         if (alive >> @intCast(i) & 1 != 0 and c.key_len[k] != 0) credit(c, @intCast(k), r.lane(i), &out[i]);
                     }
