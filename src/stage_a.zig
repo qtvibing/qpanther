@@ -7,12 +7,13 @@ pub fn survivesScalar(s1: u64, omax: u32) bool {
     var r = rng.chunkRng(w, rng.scales(w), T.SCAN_BX, T.SCAN_BZ);
     _ = r.next();
     var prev: u32 = @intCast(r.next() >> 60);
-    var o: u32 = 0;
-    while (o < omax) : (o += 1) {
+    var o: u32 = 1;
+    while (o <= omax) : (o += 1) {
         const cur: u32 = @intCast(r.next() >> 60);
         const key = (prev << 4) | cur;
         prev = cur;
-        if ((T.LUT_A[key >> 5] >> @intCast(key & 31)) & 1 != 0 and rng.inBitmap(r, &T.SHAPES_AB[T.SLOT_AB[key]])) return true;
+        // offset 2 never starts a placement?
+        if (o != 2 and (T.LUT_A[key >> 5] >> @intCast(key & 31)) & 1 != 0 and rng.inBitmap(r, &T.SHAPES_AB[T.SLOT_AB[key]])) return true;
     }
     return false;
 }
@@ -35,19 +36,21 @@ pub fn Scan(comptime L: usize) type {
             _ = r.next();
             var prev = S.shr(r.next(), 60);
             var surv: S.Mask = 0;
-            var o: u32 = 0;
-            while (o < omax) : (o += 1) {
+            var o: u32 = 1;
+            while (o <= omax) : (o += 1) {
                 const cur = S.shr(r.next(), 60);
-                const key = S.shl(prev, 4) | cur;
-                prev = cur;
-                var m = S.keyHits(key, lut) & ~surv;
-                if (m != 0) {
-                    const keys: [L]u64 = key;
-                    while (m != 0) : (m &= m - 1) {
-                        const i = @ctz(m);
-                        if (rng.inBitmap(r.lane(i), &T.SHAPES_AB[T.SLOT_AB[@as(usize, @intCast(keys[i]))]])) surv |= @as(S.Mask, 1) << @intCast(i);
+                if (o != 2) {
+                    const key = S.shl(prev, 4) | cur;
+                    var m = S.keyHits(key, lut) & ~surv;
+                    if (m != 0) {
+                        const keys: [L]u64 = key;
+                        while (m != 0) : (m &= m - 1) {
+                            const i = @ctz(m);
+                            if (rng.inBitmap(r.lane(i), &T.SHAPES_AB[T.SLOT_AB[@as(usize, @intCast(keys[i]))]])) surv |= @as(S.Mask, 1) << @intCast(i);
+                        }
                     }
                 }
+                prev = cur;
             }
             return surv;
         }
