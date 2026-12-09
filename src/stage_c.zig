@@ -15,11 +15,17 @@ pub fn toBits(sc: u32) f64 {
 }
 
 fn credit(c: *const T.Chunk, key: u32, d: rng.X, s: *Score) void {
+    const ents = c.ents[c.key_off[key]..][0..c.key_len[key]];
+    var any: [6]u32 = @splat(0);
+    for (ents) |e| for (&any, e.bits) |*a, b| {
+        a.* |= b;
+    };
+    if (!rng.inBitmap(d, &any)) return;
     var r = d;
-    const dec = rng.decode(&r);
-    for (c.ents[c.key_off[key]..][0..c.key_len[key]]) |e| {
+    const t = rng.decode(&r);
+    for (ents) |e| {
         const bit = @as(u32, 1) << @intCast(e.tree);
-        if (s.mask & bit == 0 and rng.shapeBit(&e.bits, dec)) {
+        if (s.mask & bit == 0 and rng.shapeBit(&e.bits, t)) {
             s.mask |= bit;
             s.score += T.WEIGHT[e.tree];
         }
