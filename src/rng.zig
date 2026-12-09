@@ -85,11 +85,6 @@ pub fn decode(r: *X) Tree {
     return .{ .kind = .spruce, .idx = ((((h - 5) * 2 + (fhd - 1)) * 2 + (rad - 2)) * 3 + off) * 2 + s, .p = .{ h, fhd, rad, off, s } };
 }
 
-pub fn inBitmap(r: X, e: *const [6]u32) bool {
-    var d = r;
-    return shapeBit(e, decode(&d));
-}
-
 pub fn shapeBit(bits: *const [6]u32, t: Tree) bool {
     const base: u32 = switch (t.kind) {
         .pine => 0,
@@ -97,4 +92,31 @@ pub fn shapeBit(bits: *const [6]u32, t: Tree) bool {
         .fallen => return false,
     };
     return (bits[base + t.idx / 32] >> @intCast(t.idx % 32)) & 1 != 0;
+}
+
+pub fn inBitmap(r: X, e: *const [6]u32) bool {
+    var d = r;
+    if (d.next() >> 40 <= T.PINE_MAX_K) {
+        if (e[0] | e[1] | e[2] == 0) return false;
+        const h = 6 + d.nextInt(5);
+        _ = d.nextInt(1);
+        const fh = 3 + d.nextInt(2);
+        const base = ((h - 6) * 2 + (fh - 3)) * 8;
+        const byte = (e[base / 32] >> @intCast(base % 32)) & 0xFF;
+        if (byte == 0) return false;
+        const n_r = h - fh + 1;
+        const full = (@as(u32, 1) << @intCast(n_r)) - 1;
+        if (byte & full == full) return true;
+        return (byte >> @intCast(d.nextInt(n_r))) & 1 != 0;
+    }
+    if (e[3] | e[4] | e[5] == 0) return false;
+    if (d.next() >> 40 <= T.FALLEN_MAX_K) return false;
+    var h = 5 + d.nextInt(3);
+    h += d.nextInt(2);
+    const fhd = 1 + d.nextInt(2);
+    const rad = 2 + d.nextInt(2);
+    const off = d.nextInt(3);
+    const s = d.nextInt(2);
+    const idx = ((((h - 5) * 2 + (fhd - 1)) * 2 + (rad - 2)) * 3 + off) * 2 + s;
+    return (e[3 + idx / 32] >> @intCast(idx % 32)) & 1 != 0;
 }
