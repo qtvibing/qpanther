@@ -6,8 +6,12 @@ const stage_c = @import("stage_c.zig");
 const progress = @import("progress.zig");
 const Reporter = @import("report.zig").Reporter;
 const cli = @import("cli.zig");
+const Opts = cli.Opts;
 
 const Io = std.Io;
+
+const C_LANES = stage_c.BATCH;
+const S1_SPACE: u64 = 1 << 48;
 
 fn nowNs(io: Io) u64 {
     return @intCast(Io.Clock.awake.now(io).nanoseconds);
@@ -15,25 +19,31 @@ fn nowNs(io: Io) u64 {
 
 const Shared = struct {
     io: Io,
-    opts: cli.Opts,
+    opts: Opts,
     reporter: *Reporter,
     n_units: u64,
     done: []std.atomic.Value(u8),
     next_unit: std.atomic.Value(u64) = .init(0),
     seeds: std.atomic.Value(u64) = .init(0),
+    surv: std.atomic.Value(u64) = .init(0),
+    hits: std.atomic.Value(u64) = .init(0),
+    c_ns: std.atomic.Value(u64) = .init(0),
     busy_ns: std.atomic.Value(u64) = .init(0),
 };
-
-const C_LANES = stage_c.BATCH;
 
 const Sink = struct {
     sh: *Shared,
     buf: [C_LANES]u64 = undefined,
     n: usize = 0,
+    batches: u64 = 0,
+    surv: u64 = 0,
+    hits: u64 = 0,
+    c_ns: u64 = 0,
 
     pub fn survivor(self: *Sink, s1: u64) void {
         self.buf[self.n] = s1;
         self.n += 1;
+        self.surv += 1;
         if (self.n == C_LANES) self.flush();
     }
 
@@ -42,9 +52,15 @@ const Sink = struct {
         if (self.n == 0) return;
         var ws: [C_LANES]u64 = undefined;
         for (&ws, 0..) |*w, i| w.* = rng.worldSeed(self.buf[if (i < self.n) i else 0]);
+        const sample = self.batches & 63 == 0;
+        const t0 = if (sample) nowNs(self.sh.io) else 0;
         const res = stage_c.Batch(C_LANES).score(ws, T.MIN_SCORE);
+        if (sample) self.c_ns += (nowNs(self.sh.io) - t0) * 64;
+        self.batches += 1;
         for (res[0..self.n], 0..) |s, i| {
-            if (s.score >= T.MIN_SCORE) self.sh.reporter.report(self.buf[i], ws[i], s);
+            if (s.score < T.MIN_SCORE) continue;
+            self.hits += 1;
+            self.sh.reporter.report(self.buf[i], ws[i], s);
         }
         self.n = 0;
     }
@@ -72,12 +88,16 @@ fn scanUnits(comptime L: usize, sh: *Shared) void {
         _ = sh.seeds.fetchAdd(hi - lo, .monotonic);
         sh.done[u].store(1, .release);
     }
+    _ = sh.surv.fetchAdd(sink.surv, .monotonic);
+    _ = sh.hits.fetchAdd(sink.hits, .monotonic);
+    _ = sh.c_ns.fetchAdd(sink.c_ns, .monotonic);
     _ = sh.busy_ns.fetchAdd(nowNs(sh.io) - t_begin, .monotonic);
 }
 
-pub fn run(io: Io, gpa: std.mem.Allocator, opts_in: cli.Opts) !void {
+pub fn run(io: Io, gpa: std.mem.Allocator, opts_in: Opts) !void {
     var o = opts_in;
-    if (o.end == cli.no_end) o.end = 1 << 48;
+    if (o.end == cli.no_end) o.end = S1_SPACE;
+    if (o.end > S1_SPACE) return error.BadRange;
     var pbuf: [512]u8 = undefined;
     const progress_path = try std.fmt.bufPrint(&pbuf, "{s}.progress", .{o.out});
     if (try progress.load(io, gpa, progress_path, o.omax)) |resume_at| {
@@ -103,6 +123,7 @@ pub fn run(io: Io, gpa: std.mem.Allocator, opts_in: cli.Opts) !void {
     defer gpa.free(threads);
     const t0 = nowNs(io);
     for (threads) |*t| t.* = try std.Thread.spawn(.{}, worker, .{&sh});
+
     var frontier: u64 = 0;
     var last_save: u64 = t0;
     while (true) {
@@ -120,9 +141,21 @@ pub fn run(io: Io, gpa: std.mem.Allocator, opts_in: cli.Opts) !void {
     }
     for (threads) |t| t.join();
     try progress.save(io, progress_path, o.end, o.omax);
+
     const el = @as(f64, @floatFromInt(nowNs(io) - t0)) * 1e-9;
     const seeds: f64 = @floatFromInt(sh.seeds.load(.monotonic));
+    const surv: f64 = @floatFromInt(sh.surv.load(.monotonic));
     const busy = @as(f64, @floatFromInt(sh.busy_ns.load(.monotonic))) * 1e-9;
-    std.debug.print("done omax {d} lanes {d} threads {d}: {d:.0} seeds in {d:.2} s\n", .{ o.omax, o.lanes, o.threads, seeds, el });
-    std.debug.print("total {d:.2} Mseeds/s, per thread {d:.2} Mseeds/s\n", .{ seeds / el * 1e-6, seeds / busy * 1e-6 });
+    const c_s = @as(f64, @floatFromInt(sh.c_ns.load(.monotonic))) * 1e-9;
+    std.debug.print(
+        \\
+        \\done omax {d} lanes {d} threads {d}: {d:.0} seeds in {d:.2} s
+        \\total {d:.2} Mseeds/s, per thread {d:.2} Mseeds/s (a+b+c), stage A+B only {d:.2} Mseeds/s per thread
+        \\survivors {d:.0} (1 in {d:.0}), stage C {d:.2} us each ({d:.1}% of thread time), found {d}
+        \\
+    , .{
+        o.omax,                    o.lanes,             o.threads,                   seeds, el,
+        seeds / el * 1e-6,         seeds / busy * 1e-6, seeds / (busy - c_s) * 1e-6, surv,  seeds / @max(surv, 1),
+        c_s / @max(surv, 1) * 1e6, 100.0 * c_s / busy,  sh.hits.load(.monotonic),
+    });
 }
