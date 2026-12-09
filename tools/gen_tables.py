@@ -36,7 +36,7 @@ def render(t, ident, maxoff, min_score):
         f'pub const SCAN_BX: i64 = {SCAN_CHUNK[0] * 16};',
         f'pub const SCAN_BZ: i64 = {SCAN_CHUNK[1] * 16};',
         f'pub const MIN_SCORE: u32 = {min_score};',
-        f'pub const WEIGHT = [_]u32{{ {w(t.weight)} }};',
+        f'pub const WEIGHT = [32]u32{{ {w(t.weight)} }};',
         'pub const TREE_XZ = [_][2]i32{ ' + ', '.join(f'.{{ {x}, {z} }}' for (x, z), _ in t.trees) + ' };',
         f'pub const LUT_A = [8]u32{{ {w(t.lut_a)} }};',
         f'pub const SLOT_AB = [256]u16{{ {w(t.slot_ab)} }};',

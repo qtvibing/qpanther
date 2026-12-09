@@ -11,8 +11,9 @@ def shape_bits(typ, prm):
 
 class Tables:
     def __init__(self, trees_ab, trees_c, weights):
+        assert len(trees_c) <= 32
         self.trees = trees_c
-        self.weight = [round(16 * max(0.0, w)) for w in weights]
+        self.weight = [round(16 * max(0.0, w)) for w in weights] + [0] * (32 - len(weights))
 
         by_chunk = {}
         for t, (_, shapes) in enumerate(trees_c):
