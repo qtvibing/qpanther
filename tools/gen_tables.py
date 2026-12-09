@@ -27,31 +27,34 @@ def render(t, ident, maxoff, min_score):
     def w(v):
         return ', '.join(str(int(x)) for x in v)
 
+    bx, bz = t.cxz[t.scan]
+    shapes = ', '.join('.{ ' + w(row) + ' }' for row in t.shapes_ab)
     lines = [
         f'pub const ID = "{ident}";',
         f'pub const FEAT: i64 = {FEAT};',
         f'pub const MAXOFF: u32 = {maxoff};',
+        f'pub const MIN_SCORE: u32 = {min_score};',
         f'pub const PINE_MAX_K: u32 = {PINE_MAX_K};',
         f'pub const FALLEN_MAX_K: u32 = {FALLEN_MAX_K};',
-        f'pub const SCAN_BX: i64 = {SCAN_CHUNK[0] * 16};',
-        f'pub const SCAN_BZ: i64 = {SCAN_CHUNK[1] * 16};',
-        f'pub const MIN_SCORE: u32 = {min_score};',
         f'pub const WEIGHT = [32]u32{{ {w(t.weight)} }};',
         'pub const TREE_XZ = [_][2]i32{ ' + ', '.join(f'.{{ {x}, {z} }}' for (x, z), _ in t.trees) + ' };',
+        f'pub const SCAN_BX: i64 = {bx};',
+        f'pub const SCAN_BZ: i64 = {bz};',
         f'pub const LUT_A = [8]u32{{ {w(t.lut_a)} }};',
         f'pub const SLOT_AB = [256]u16{{ {w(t.slot_ab)} }};',
-        'pub const SHAPES_AB = [_][6]u32{ ' + ', '.join('.{ ' + w(row) + ' }' for row in t.shapes_ab) + ' };',
+        f'pub const SHAPES_AB = [_][6]u32{{ {shapes} }};',
         'pub const Ent = struct { tree: u32, bits: [6]u32 };',
         'pub const Chunk = struct { bx: i64, bz: i64, later: u32, later_mask: u32, '
         'key_off: [256]u16, key_len: [256]u8, ents: []const Ent };',
         'pub const CHUNKS = [_]Chunk{',
     ]
-    for i, (cx, cz) in enumerate(t.chunks):
-        ents = ', '.join(f'.{{ .tree = {r[0]}, .bits = .{{ {w(r[1])} }} }}' for r in t.ents[i])
+    for c in range(t.nchunks_c):
+        e0, e1 = t.ent_range[c]
+        ents = ', '.join(f'.{{ .tree = {r[2]}, .bits = .{{ {w(r[3:9])} }} }}' for r in t.ent_c[e0:e1])
         lines += [
-            f'    .{{ .bx = {cx * 16}, .bz = {cz * 16}, .later = {t.later[i]}, .later_mask = {t.later_mask[i]},',
-            f'      .key_off = .{{ {w(t.key_off[i])} }},',
-            f'      .key_len = .{{ {w(t.key_len[i])} }},',
+            f'    .{{ .bx = {t.cxz[c][0]}, .bz = {t.cxz[c][1]}, .later = {t.later[c]}, .later_mask = {t.later_mask[c]},',
+            f'      .key_off = .{{ {w(t.key_off[c])} }},',
+            f'      .key_len = .{{ {w(t.key_len[c])} }},',
             f'      .ents = &[_]Ent{{ {ents} }} }},',
         ]
     lines.append('};')
@@ -83,7 +86,7 @@ def main():
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(render(t, ident, a.maxoff, round(16 * min_bits)))
     keys = sum(bin(v).count('1') for v in t.lut_a)
-    print(f'{out}: {len(t.trees)} trees, {len(t.chunks)} c chunks, {keys} a keys', file=sys.stderr)
+    print(f'{out}: {len(t.trees)} trees, {t.nchunks_c} c chunks, {keys} a keys', file=sys.stderr)
 
 
 if __name__ == '__main__':
