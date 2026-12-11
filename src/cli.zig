@@ -42,11 +42,15 @@ pub fn parse(args: []const [:0]const u8) !Opts {
             o.lanes = @intCast(try num(v));
             if (o.lanes < 2 or o.lanes > 64 or o.lanes & (o.lanes - 1) != 0) return error.BadLanes;
         } else if (eq(u8, k, "--unit-log2")) {
-            o.unit_log2 = @intCast(try num(v));
+            const u = try num(v);
+            if (u > 40) return error.BadUnit;
+            o.unit_log2 = @intCast(u);
         } else if (eq(u8, k, "--min-bits")) {
             o.min_bits = try std.fmt.parseFloat(f64, v);
         } else return error.UnknownOption;
     }
+    if (o.omax < 1 or o.omax > 63) return error.BadOmax;
+    if (o.threads < 1 or o.start >= o.end) return error.BadRange;
     return o;
 }
 

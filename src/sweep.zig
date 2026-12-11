@@ -3,6 +3,7 @@ const T = @import("tables");
 const stage_c = @import("stage_c.zig");
 const report = @import("report.zig");
 const cli = @import("cli.zig");
+const Opts = cli.Opts;
 
 const L = stage_c.BATCH;
 const UNIT: u64 = 1 << 22;
@@ -53,9 +54,10 @@ fn worker(sh: *Shared) void {
     _ = sh.hits.fetchAdd(hits, .monotonic);
 }
 
-pub fn run(gpa: std.mem.Allocator, o: cli.Opts) !void {
+pub fn run(gpa: std.mem.Allocator, o: Opts) !void {
     const end = if (o.end == cli.no_end) SPACE else o.end;
-    if (end > SPACE or o.start >= end) return error.BadRange;
+    if (end > SPACE) return error.BadRange;
+    if (o.start >= end) return error.BadRange;
     const min_score: u32 = if (o.min_bits) |b| stage_c.fromBits(b) else T.MIN_SCORE;
     var sh: Shared = .{ .start = o.start, .end = end, .min_score = min_score, .n_units = (end - o.start + UNIT - 1) / UNIT };
     const threads = try gpa.alloc(std.Thread, o.threads);
