@@ -1,6 +1,7 @@
 import json, sys
 sys.path.insert(0, 'tools')
-from ref import LCG_M, M48, Xoro, decode, decoration_seed, feature_stream, signed64, world_seed
+from consts import LCG_M, M48
+from ref import Xoro, decode, decoration_seed, feature_stream, signed64, world_seed
 
 v = json.load(open('tests/data/jar_vectors.json'))
 bx, bz = v['rng_chunk']
