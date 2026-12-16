@@ -58,6 +58,15 @@ pub fn score(w: u64, min_score: u32) Score {
     return s;
 }
 
+fn keyLut(comptime c: T.Chunk) [4]u64 {
+    @setEvalBranchQuota(10_000);
+    var w: [4]u64 = @splat(0);
+    for (c.key_len, 0..) |n, k| if (n != 0) {
+        w[k / 64] |= @as(u64, 1) << @intCast(k % 64);
+    };
+    return w;
+}
+
 pub fn Batch(comptime L: usize) type {
     return struct {
         const S = simd.Vec(L);
@@ -67,25 +76,33 @@ pub fn Batch(comptime L: usize) type {
             const sc = S.scales(w);
             var out: [L]Score = @splat(.{ .mask = 0, .score = 0 });
             var alive: S.Mask = ~@as(S.Mask, 0);
-            for (&T.CHUNKS) |*c| {
-                if (alive == 0) break;
+            inline for (&T.CHUNKS) |*c| if (alive != 0) {
+                const lut = comptime keyLut(c.*);
                 var r = S.chunkRng(w, sc, c.bx, c.bz);
                 _ = r.next();
                 var prev = S.shr(r.next(), 60);
                 var o: u32 = 1;
                 while (o <= T.MAXOFF) : (o += 1) {
                     const cur = S.shr(r.next(), 60);
-                    const keys: [L]u64 = S.shl(prev, 4) | cur;
-                    prev = cur;
-                    if (o == 2) continue;
-                    for (keys, 0..) |k, i| {
-                        if (alive >> @intCast(i) & 1 != 0 and c.key_len[k] != 0) credit(c, @intCast(k), r.lane(i), &out[i]);
+                    if (o != 2) {
+                        const key = S.shl(prev, 4) | cur;
+                        var m = S.keyHits(key, lut) & alive;
+                        if (m != 0) {
+                            const keys: [L]u64 = key;
+                            while (m != 0) : (m &= m - 1) {
+                                const i = @ctz(m);
+                                credit(c, @intCast(keys[i]), r.lane(i), &out[i]);
+                            }
+                        }
                     }
+                    prev = cur;
                 }
-                for (out, 0..) |s, i| {
-                    if (alive >> @intCast(i) & 1 != 0 and hopeless(c, s, min_score)) alive &= ~(@as(S.Mask, 1) << @intCast(i));
+                var lanes = alive;
+                while (lanes != 0) : (lanes &= lanes - 1) {
+                    const i = @ctz(lanes);
+                    if (hopeless(c, out[i], min_score)) alive &= ~(@as(S.Mask, 1) << @intCast(i));
                 }
-            }
+            };
             return out;
         }
     };
